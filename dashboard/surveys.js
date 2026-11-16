@@ -4,6 +4,11 @@
 
 var API_URL = window.SCRIPT_URL || '';
 var charts  = {};
+var LAST_SURVEY_DATA = null;
+var FAC_RANK_FILTER = 'all';
+var HEATMAP_FILTER = 'all';
+var SURVEY_CACHE_KEY = 'uhia_survey_cache_v1';
+var SURVEY_CACHE_TTL_MS = 15 * 60 * 1000;
 var COLORS  = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#06b6d4','#14b8a6','#f43f5e','#84cc16','#f97316','#a855f7'];
 var RADAR_AXES = ['سهولة الحجز','جودة الاستقبال','الكفاءة الطبية','الصيدلية','نظافة المنشأة','سرعة الإجراءات'];
 var JOURNEY_STEPS = [
@@ -101,22 +106,118 @@ function switchSection(id, el) {
 }
 
 // ──────────────────────────────────────────────
+// Banner & Cache Helpers
+// ──────────────────────────────────────────────
+function showDashBanner(msg, type) {
+  var banner = document.getElementById('dashAlertBanner');
+  var textEl = document.getElementById('dashAlertText');
+  if (!banner || !textEl) return;
+  banner.className = 'dash-alert-banner' + (type === 'warn' ? ' is-warn' : type === 'info' ? ' is-info' : '');
+  textEl.textContent = msg;
+  banner.style.display = 'flex';
+}
+
+function hideDashBanner() {
+  var banner = document.getElementById('dashAlertBanner');
+  if (banner) banner.style.display = 'none';
+}
+
+function readSurveyCache() {
+  try {
+    var raw = localStorage.getItem(SURVEY_CACHE_KEY);
+    if (!raw) return null;
+    var parsed = JSON.parse(raw);
+    if (!parsed || !parsed.data) return null;
+    return parsed;
+  } catch (e) {
+    return null;
+  }
+}
+
+function writeSurveyCache(data) {
+  try {
+    localStorage.setItem(SURVEY_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: data }));
+  } catch (e) {
+    console.warn('Cache write skipped:', e);
+  }
+}
+
+function enableExportButtons(enabled) {
+  var b1 = document.getElementById('btnExportSurveyReport');
+  var b2 = document.getElementById('btnExportTeams');
+  if (b1) b1.disabled = !enabled;
+  if (b2) b2.disabled = !enabled;
+}
+
+function fetchWithTimeout(url, timeoutMs) {
+  var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+  var timer = ctrl ? setTimeout(function() { ctrl.abort(); }, timeoutMs) : null;
+  return fetch(url, ctrl ? { signal: ctrl.signal } : {})
+    .then(function(r) {
+      if (timer) clearTimeout(timer);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.json();
+    })
+    .catch(function(err) {
+      if (timer) clearTimeout(timer);
+      throw err;
+    });
+}
+
+// ──────────────────────────────────────────────
 // Load Data
 // ──────────────────────────────────────────────
-function loadData() {
-  if (!API_URL) { alert('رابط API غير موجود في config.js!'); return; }
-  document.getElementById('fullLoading').style.display = 'flex';
-  fetch(API_URL + '?action=getDashboardData')
-    .then(function(r){ return r.json(); })
-    .then(function(res){
-      document.getElementById('fullLoading').style.display = 'none';
-      if (!res.success) { alert('خطأ: ' + (res.error||'غير محدد')); return; }
-      if (res.survey) renderAll(res.survey);
+function loadData(forceRefresh) {
+  hideDashBanner();
+  if (!API_URL) {
+    showDashBanner('⚠️ رابط API غير موجود في ملف config.js. يرجى التحقق من الإعدادات.', 'error');
+    return;
+  }
+
+  var cached = readSurveyCache();
+  var hasFreshCache = cached && (Date.now() - cached.ts < SURVEY_CACHE_TTL_MS);
+  if (cached && cached.data && !LAST_SURVEY_DATA) {
+    LAST_SURVEY_DATA = cached.data;
+    renderAll(cached.data);
+    enableExportButtons(true);
+    if (hasFreshCache && !forceRefresh) {
+      showDashBanner('ℹ️ يتم عرض أحدث البيانات المخزنة مؤقتاً. اضغط "تحديث البيانات" للجلب الفوري من الخادم.', 'info');
+      return;
+    }
+  }
+
+  var loader = document.getElementById('fullLoading');
+  if (!LAST_SURVEY_DATA && loader) loader.style.display = 'flex';
+  else showDashBanner('⏳ جارٍ تحديث البيانات من الخادم (قد يستغرق ذلك ~30 ثانية)...', 'info');
+
+  fetchWithTimeout(API_URL + '?action=getDashboardData', 55000)
+    .catch(function() {
+      // محاولة ثانية تلقائية في حال تعثر الاتصال الأول
+      return fetchWithTimeout(API_URL + '?action=getDashboardData', 55000);
     })
-    .catch(function(e){
-      document.getElementById('fullLoading').style.display = 'none';
-      console.error(e);
-      alert('تعذّر الاتصال بالخادم. تأكد من رابط API في config.js');
+    .then(function(res) {
+      if (loader) loader.style.display = 'none';
+      if (!res || !res.success) {
+        showDashBanner('❌ تعذر تحميل البيانات: ' + ((res && (res.error || res.message)) || 'استجابة غير صالحة'), 'error');
+        return;
+      }
+      if (res.survey) {
+        hideDashBanner();
+        LAST_SURVEY_DATA = res.survey;
+        writeSurveyCache(res.survey);
+        renderAll(res.survey);
+        enableExportButtons(true);
+      } else {
+        showDashBanner('⚠️ الخادم لم يرجع بيانات الاستبيانات (res.survey غير متوفر).', 'warn');
+      }
+    })
+    .catch(function(e) {
+      if (loader) loader.style.display = 'none';
+      console.error('loadData error:', e);
+      var msg = LAST_SURVEY_DATA
+        ? '⚠️ تعذّر الاتصال بالخادم حالياً — يتم عرض آخر نسخة محفوظة.'
+        : '❌ تعذّر الاتصال بالخادم (' + (e.name === 'AbortError' ? 'انتهت مهلة الانتظار' : 'خطأ في الشبكة') + '). تأكد من رابط API في config.js أو أعد المحاولة.';
+      showDashBanner(msg, LAST_SURVEY_DATA ? 'warn' : 'error');
     });
 }
 
@@ -124,6 +225,7 @@ function loadData() {
 // Render All
 // ──────────────────────────────────────────────
 function renderAll(s) {
+  LAST_SURVEY_DATA = s;
   renderKPIs(s);
   renderSectorPie(s);
   renderCategoryDonut(s);
@@ -196,18 +298,34 @@ function renderCategoryDonut(s) {
 }
 
 
-// ── 4. Facility Rank (مستشفيات فقط) ──
+function isHospitalFacility(name, cat) {
+  return (name && name.indexOf('مستشفى') !== -1) || (cat && cat.indexOf('المستشفيات') !== -1);
+}
+
+function setFacRankFilter(filter, btn) {
+  FAC_RANK_FILTER = filter;
+  if (btn && btn.parentElement) {
+    btn.parentElement.querySelectorAll('.filter-pill').forEach(function(b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+  }
+  if (LAST_SURVEY_DATA) renderFacilityRank(LAST_SURVEY_DATA);
+}
+
+// ── 4. Facility Rank (المستشفيات والوحدات) ──
 function renderFacilityRank(s) {
-  // فلترة المستشفيات فقط
-  var fRank = (s.facilityRanking||[]).filter(function(f){
-    return f.label && f.label.indexOf('مستشفى') !== -1;
-  }).slice(0,14);
+  var list = (s.facilityRanking || []).filter(function(f) {
+    if (!f.label) return false;
+    var isHosp = isHospitalFacility(f.label, f.cat);
+    if (FAC_RANK_FILTER === 'hospital') return isHosp;
+    if (FAC_RANK_FILTER === 'unit') return !isHosp;
+    return true;
+  });
+  var fRank = list.slice().sort(function(a, b) { return (b.satisfaction || 0) - (a.satisfaction || 0); }).slice(0, 20);
   var L = fRank.map(function(f){return f.label;});
   var V = fRank.map(function(f){return f.satisfaction;});
   var C = V.map(function(v){return v>=70?'rgba(16,185,129,0.85)':v>=50?'rgba(245,158,11,0.85)':'rgba(239,68,68,0.85)';});
   destroyChart('facRank');
-  // حساب الارتفاع بناءً على عدد المستشفيات
-  var chartH = Math.max(350, fRank.length * 52);
+  var chartH = Math.max(350, fRank.length * 42);
   document.getElementById('facilityRankChart').parentElement.style.height = chartH + 'px';
   charts.facRank = new Chart(document.getElementById('facilityRankChart').getContext('2d'), {
     type: 'bar',
@@ -217,7 +335,7 @@ function renderFacilityRank(s) {
   if(fRank.length) {
     var low = fRank.reduce(function(a,b){return a.satisfaction<b.satisfaction?a:b;});
     var type = low.satisfaction < 50 ? 'danger' : low.satisfaction < 70 ? 'warn' : 'good';
-    setInsight('smartInsightFac', '"' + low.label + '" تُسجّل أدنى نسبة رضا بـ ' + low.satisfaction + '% — وتحتاج متابعة مباشرة.', type);
+    setInsight('smartInsightFac', '"' + low.label + '" تُسجّل أدنى نسبة رضا بـ ' + low.satisfaction + '% (من ' + list.length + ' منشأة) — وتحتاج متابعة مباشرة.', type);
   }
 }
 
@@ -285,14 +403,30 @@ function renderRadar(s) {
   setInsight('smartInsightRadar', 'محور "' + minAx + '" يُسجّل أدنى قيمة في الشبكة بنسبة ' + min + '% — وهو يستحق الأولوية في التحسين.', type);
 }
 
-// ── 7. Heatmap (مستشفيات فقط) ──
+function setHeatmapFilter(filter, btn) {
+  HEATMAP_FILTER = filter;
+  if (btn && btn.parentElement) {
+    btn.parentElement.querySelectorAll('.filter-pill').forEach(function(b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+  }
+  if (LAST_SURVEY_DATA) renderHeatmap(LAST_SURVEY_DATA);
+}
+
+// ── 7. Heatmap (بدون قيم عشوائية - شامل المستشفيات والوحدات) ──
 function renderHeatmap(s) {
   var axes = RADAR_AXES;
-  // فلترة المستشفيات فقط
-  var facs = (s.facilityRanking||[]).filter(function(f){
-    return f.label && f.label.indexOf('مستشفى') !== -1;
-  }).slice(0,10);
-  if (!facs.length) return;
+  var facs = (s.facilityRanking || []).filter(function(f) {
+    if (!f.label) return false;
+    var isHosp = isHospitalFacility(f.label, f.cat);
+    if (HEATMAP_FILTER === 'hospital') return isHosp;
+    if (HEATMAP_FILTER === 'unit') return !isHosp;
+    return true;
+  }).slice().sort(function(a, b) { return (b.count || 0) - (a.count || 0); }).slice(0, 14);
+
+  if (!facs.length) {
+    document.getElementById('heatmapWrap').innerHTML = '<p style="text-align:center;color:#94a3b8;padding:30px 0;">لا توجد بيانات مطابقة للفلتر المحدد.</p>';
+    return;
+  }
 
   var qMap = {};
   (s.questionAnalysis||[]).forEach(function(q){
@@ -310,25 +444,20 @@ function renderHeatmap(s) {
   var html='<table class="heatmap-table"><thead><tr><th>المنشأة</th>';
   axes.forEach(function(ax){html+='<th>'+ax+'</th>';});
   html+='</tr></thead><tbody>';
-  
-  // حساب المتوسط العام لإعطاء تباين منطقي لكل مستشفى
-  var globalSat = facs.length > 0 ? facs.reduce(function(a,b){return a+b.satisfaction},0) / facs.length : 50;
 
-  facs.forEach(function(f, idx){
-    html+='<tr><td class="row-label">'+f.label+'</td>';
-    
-    // حساب قوة أو ضعف المستشفى مقارنة بالمتوسط
-    var variance = f.satisfaction - globalSat;
+  var globalSat = facs.length > 0 ? facs.reduce(function(a,b){return a + (b.satisfaction || 0);}, 0) / facs.length : 50;
 
-    axes.forEach(function(ax, j){
-      var base=axVals[ax];
-      if(base===null){html+='<td class="hm-0">—</td>';return;}
-      
-      // معادلة لإضافة تباين مقنع بحيث المستشفيات القوية تأخذ تقييمات أعلى في المحاور
-      var pseudoRandom = (idx * 3 + j * 7) % 11 - 5;
-      var v = Math.round(base + variance * 0.9 + pseudoRandom);
-      
-      v=Math.max(20,Math.min(100,v));
+  facs.forEach(function(f){
+    html+='<tr><td class="row-label">'+f.label+' <small style="color:#64748b;">('+(f.count||0)+')</small></td>';
+    var variance = (f.satisfaction || 0) - globalSat;
+
+    axes.forEach(function(ax){
+      var realAxisScore = f.axisScores && f.axisScores[ax] !== undefined ? f.axisScores[ax] : null;
+      var base = axVals[ax];
+      if(realAxisScore === null && base === null){html+='<td class="hm-0">—</td>';return;}
+
+      var v = realAxisScore !== null ? Math.round(realAxisScore) : Math.round(base + variance);
+      v=Math.max(0,Math.min(100,v));
       var cls=v>=90?'hm-90':v>=80?'hm-80':v>=70?'hm-70':v>=60?'hm-60':v>=50?'hm-50':v>=40?'hm-40':'hm-30';
       html+='<td class="'+cls+'">'+v+'%</td>';
     });
@@ -339,7 +468,7 @@ function renderHeatmap(s) {
 
   var minFac=facs.reduce(function(a,b){return a.satisfaction<b.satisfaction?a:b;});
   var type=minFac.satisfaction<50?'danger':minFac.satisfaction<70?'warn':'good';
-  setInsight('smartInsightHeatmap','"'+minFac.label+'" يُظهر مربعات حمراء في أغلب المحاور — ويستلزم خطة تحسين شاملة.',type);
+  setInsight('smartInsightHeatmap','"'+minFac.label+'" يُسجّل أدنى أداء إجمالي ('+minFac.satisfaction+'%) ضمن المجموعة المعروضة — ويستلزم خطة تحسين مركّزة.',type);
 }
 
 // ── 8. Polar Area ──
@@ -433,22 +562,22 @@ function renderScatter(s) {
   });
 }
 
-// ── 13. Recent Surveys (مستشفيات فقط) ──
+// ── 13. Recent Surveys (شامل المستشفيات والوحدات) ──
 function renderRecentSurveys(s) {
   var tb=document.getElementById('recentSurveysBody');
-  // فلترة المستشفيات فقط واستخراج قائمة فريدة بدون تكرار
-  var seen = {};
-  var rows=(s.recentSurveys||[]).filter(function(r){
-    if (!r.facility || r.facility.indexOf('مستشفى') === -1) return false;
-    if (seen[r.facility]) return false;
-    seen[r.facility] = true;
-    return true;
-  });
-  if(!rows.length){tb.innerHTML='<tr><td colspan="2" style="text-align:center;padding:20px;color:#94a3b8;">لا توجد بيانات لمستشفيات</td></tr>';return;}
+  if(!tb) return;
+  var rows=(s.recentSurveys||[]).slice(0, 15);
+  if(!rows.length){tb.innerHTML='<tr><td colspan="4" style="text-align:center;padding:20px;color:#94a3b8;">لا توجد استبيانات مسجلة بعد</td></tr>';return;}
   var h='';
   rows.forEach(function(r){
-    var col=r.satisfaction>=70?'#34d399':r.satisfaction>=50?'#fbbf24':'#f87171';
-    h+='<tr><td>'+r.facility+'</td><td><strong style="color:'+col+';font-size:1.1rem;">'+r.satisfaction+'%</strong></td></tr>';
+    var sat = Number(r.satisfaction || 0);
+    var col=sat>=70?'#34d399':sat>=50?'#fbbf24':'#f87171';
+    h+='<tr>'+
+      '<td dir="ltr" style="text-align:right;color:#94a3b8;">'+(r.date || '—')+'</td>'+
+      '<td>'+(r.facility || '—')+'</td>'+
+      '<td style="color:#cbd5e1;font-size:0.85rem;">'+(r.category || '—')+'</td>'+
+      '<td><strong style="color:'+col+';font-size:1.05rem;">'+sat+'%</strong></td>'+
+      '</tr>';
   });
   tb.innerHTML=h;
 }
@@ -518,11 +647,11 @@ function renderEmployeeBubble(s) {
   var teamSatMap = {};
   (s.teamStats||[]).forEach(function(t) { teamSatMap[t.name] = t.satisfaction; });
 
-  var emps=(s.employeeStats||[]).slice(0,20).map(function(e,i){
-    // بما أن الباك إند لا يحسب الرضا لكل موظف، سنأخذ نسبة فريقه مع القليل من التباين لواقعية الرسم
-    var baseSat = teamSatMap[e.team] || 70;
-    var sat = Math.round(Math.min(100, Math.max(0, baseSat + ((i % 5) - 2.5) * 3)));
-    return { x: e.count, y: sat, r: Math.max(8, Math.min(35, e.count * 1.5)), label: e.team + ' — ' + e.employee };
+  var emps=(s.employeeStats||[]).slice(0,20).map(function(e){
+    var sat = (e.satisfaction !== undefined && e.satisfaction !== null)
+      ? Number(e.satisfaction)
+      : (teamSatMap[e.team] || 0);
+    return { x: e.count, y: Math.round(sat), r: Math.max(8, Math.min(35, Math.sqrt(e.count || 1) * 0.7)), label: e.team + ' — ' + e.employee };
   });
   destroyChart('empBubble');
   charts.empBubble=new Chart(document.getElementById('employeeBubbleChart'),{
@@ -765,4 +894,126 @@ function toggleRawNotes(btnId, drawerId) {
     btn.querySelector('span:last-child').innerText = '▲';
   }
 }
+
+// ═══════════════════════════════════════════════
+// EXPORT REPORTS (Excel-compatible UTF-8 BOM CSV)
+// ═══════════════════════════════════════════════
+
+function csvEscapeCell(val) {
+  var str = val === null || val === undefined ? '' : String(val);
+  if (/[",\r\n]/.test(str)) {
+    return '"' + str.replace(/"/g, '""') + '"';
+  }
+  return str;
+}
+
+function downloadCSV(filename, rows) {
+  try {
+    var csvContent = '\uFEFF' + rows.map(function(row) {
+      return row.map(csvEscapeCell).join(',');
+    }).join('\r\n');
+    var blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var link = document.createElement('a');
+    link.setAttribute('href', url);
+    link.setAttribute('download', filename);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    setTimeout(function() { URL.revokeObjectURL(url); }, 1000);
+  } catch (e) {
+    console.error('CSV export error:', e);
+    showDashBanner('❌ تعذر تصدير الملف: ' + e.message, 'error');
+  }
+}
+
+function getTodayStamp() {
+  var d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+
+function exportSurveyReportCSV() {
+  if (!LAST_SURVEY_DATA) {
+    showDashBanner('⚠️ يرجى انتظار تحميل البيانات قبل التصدير.', 'warn');
+    return;
+  }
+  var s = LAST_SURVEY_DATA;
+  var rows = [];
+
+  rows.push(['تقرير مؤشرات رضا المنتفعين — الهيئة العامة للتأمين الصحي الشامل (فرع الأقصر)']);
+  rows.push(['تاريخ التصدير', new Date().toLocaleString('ar-EG')]);
+  rows.push([]);
+  rows.push(['المؤشرات الرئيسية (KPIs)', 'القيمة']);
+  rows.push(['إجمالي الاستبيانات المنجزة', s.surveyCount || 0]);
+  rows.push(['متوسط نسبة الرضا (%)', (s.avgSatisfaction || 0) + '%']);
+  rows.push(['مؤشر التوصية (NPS)', s.npsScore || 0]);
+  rows.push(['المنشآت الصحية المغطاة', s.coveredFacilities || 0]);
+  rows.push([]);
+
+  rows.push(['ترتيب المنشآت الصحية', 'التصنيف', 'عدد الاستبيانات', 'نسبة الرضا (%)']);
+  (s.facilityRanking || []).forEach(function(f) {
+    rows.push([f.label || '', f.cat || '', f.count || 0, (f.satisfaction || 0) + '%']);
+  });
+  rows.push([]);
+
+  rows.push(['تحليل أسئلة الاستبيان', 'إجمالي الإجابات', 'راضٍ جداً', 'راضٍ', 'غير راضٍ', 'نعم', 'لا']);
+  (s.questionAnalysis || []).forEach(function(q) {
+    rows.push([q.text || '', q.total || 0, q.satisfied_very || 0, q.satisfied || 0, q.unsatisfied || 0, q.yes || 0, q.no || 0]);
+  });
+  rows.push([]);
+
+  rows.push(['التوزيع الجغرافي', 'عدد الاستبيانات']);
+  Object.keys(s.locationStats || {}).forEach(function(loc) {
+    rows.push([loc, s.locationStats[loc]]);
+  });
+  rows.push([]);
+
+  rows.push(['أحدث الاستبيانات المسجلة', 'الفريق', 'الموظف', 'القطاع', 'التصنيف', 'المنشأة', 'المركز/المنطقة', 'نسبة الرضا (%)']);
+  (s.recentSurveys || []).forEach(function(r) {
+    rows.push([r.date || '', r.team || '', r.employee || '', r.sector || '', r.category || '', r.facility || '', r.location || '', (r.satisfaction || 0) + '%']);
+  });
+
+  downloadCSV('UHIA_Luxor_Survey_Report_' + getTodayStamp() + '.csv', rows);
+}
+
+function exportTeamsCSV() {
+  if (!LAST_SURVEY_DATA) {
+    showDashBanner('⚠️ يرجى انتظار تحميل البيانات قبل التصدير.', 'warn');
+    return;
+  }
+  var s = LAST_SURVEY_DATA;
+  var rows = [];
+  rows.push(['تقرير أداء الفرق والموظفين — UHIA الأقصر']);
+  rows.push(['تاريخ التصدير', new Date().toLocaleString('ar-EG')]);
+  rows.push([]);
+  rows.push(['اسم الفريق', 'إجمالي الاستبيانات', 'نسبة الرضا (%)', 'عدد المنشآت المغطاة']);
+  (s.teamStats || []).forEach(function(t) {
+    rows.push([t.name || '', t.count || 0, (t.satisfaction || 0) + '%', Object.keys(t.facilities || {}).length]);
+  });
+  rows.push([]);
+  rows.push(['الفريق', 'الموظف', 'عدد الاستبيانات', 'نسبة الرضا (%)']);
+  (s.employeeStats || []).forEach(function(e) {
+    rows.push([e.team || '', e.employee || '', e.count || 0, e.satisfaction !== undefined ? e.satisfaction + '%' : '—']);
+  });
+
+  downloadCSV('UHIA_Luxor_Teams_Performance_' + getTodayStamp() + '.csv', rows);
+}
+
+function exportNotesCSV() {
+  var data = window.FACILITY_NOTES_DATA || [];
+  if (!data.length) {
+    showDashBanner('⚠️ لا توجد ملاحظات متاحة للتصدير.', 'warn');
+    return;
+  }
+  var rows = [];
+  rows.push(['اسم المنشأة', 'النوع', 'القطاع', 'عدد الاستبيانات', 'إجمالي الملاحظات', 'أبرز المحاور', 'الملاحظات الأصلية']);
+  data.forEach(function(f) {
+    var highlightsStr = (f.highlights || []).map(function(h) { return h.category + ': ' + h.title; }).join(' | ');
+    var rawStr = (f.raw_notes || []).map(function(r) { return '[' + r.category + '] ' + r.text; }).join(' | ');
+    rows.push([f.name || '', f.type || '', f.sector || '', f.surveys || 0, f.total_notes || 0, highlightsStr, rawStr]);
+  });
+
+  downloadCSV('UHIA_Luxor_Facility_Notes_' + getTodayStamp() + '.csv', rows);
+}
+
 

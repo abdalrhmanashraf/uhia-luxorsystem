@@ -29,7 +29,11 @@ function doPost(e) {
         break;
 
       case 'saveSurvey':
-        result = saveSurvey(payload);
+        result = saveSurvey(body.payload ? body.payload : body);
+        break;
+
+      case 'getCounts':
+        result = getSurveyCounts(body.payload ? body.payload : body);
         break;
 
       // ── الداشبورد التنفيذي ───────────────────────────────────
@@ -98,6 +102,10 @@ function doGet(e) {
       branch:     CONFIG.BRANCH.NAME,
       serverTime: new Date().toISOString(),
     });
+  }
+
+  if (action === 'getDashboardData') {
+    return buildResponse(getDashboardData());
   }
 
   return buildResponse({ success: false, error: 'GET action غير مدعوم: ' + action });

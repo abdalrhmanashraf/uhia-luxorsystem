@@ -12,74 +12,86 @@
  * }
  */
 function saveSurvey(payload) {
-  // ── 1. التحقق من البيانات ────────────────────────────────────
-  if (!payload.nationalId || !payload.name || !payload.phone) {
-    return { success: false, error: 'بيانات ناقصة' };
-  }
-  if (!payload.answers || typeof payload.answers !== 'object') {
-    return { success: false, error: 'لا توجد إجابات' };
-  }
-
-  // ── 2. Rate Limiting ──────────────────────────────────────────
-  if (isRateLimited(payload.nationalId)) {
-    return { success: false, error: 'تم تجاوز الحد المسموح. حاول لاحقاً' };
-  }
-
-  // ── 3. حساب متوسط درجة الرضا ─────────────────────────────────
-  var ratingCodes = ['Q_COM_01','Q_COM_04','Q_COM_05',
-                     'Q_UNIT_01','Q_UNIT_03',
-                     'Q_CARE_01','Q_CARE_02','Q_CARE_04',
-                     'Q_CONT_01','Q_CONT_02',
-                     'Q_LAB_01','Q_LAB_02'];
-  var total = 0, count = 0;
-  var ans = payload.answers || {};
-  ratingCodes.forEach(function(code) {
-    if (ans[code]) {
-      var num = ratingToNumber(ans[code]);
-      if (num > 0) { total += num; count++; }
+  try {
+    if (!payload || !payload.answers || typeof payload.answers !== 'object') {
+      return { success: false, error: 'لا توجد إجابات' };
     }
-  });
-  var avgScore = count > 0 ? Math.round((total / count) * 10) / 10 : 0;
 
-  // ── 4. توليد ID الاستبيان ────────────────────────────────────
-  var surveyId = generateId('SRV');
-  var now      = new Date();
+    var isFieldTeamFormat = Boolean(payload.teamName || payload.employeeNumber);
+    if (!isFieldTeamFormat && (!payload.nationalId || !payload.name || !payload.phone)) {
+      return { success: false, error: 'بيانات ناقصة' };
+    }
 
-  // ── 5. ترتيب الإجابات حسب الأعمدة المحددة ───────────────────
-  var ALL_Q = [
-    'Q_COM_01','Q_COM_02','Q_COM_03','Q_COM_03B',
-    'Q_COM_04','Q_COM_05','Q_COM_99',
-    'Q_UNIT_01','Q_UNIT_02','Q_UNIT_03','Q_UNIT_04',
-    'Q_CARE_01','Q_CARE_02','Q_CARE_03','Q_CARE_04','Q_CARE_05',
-    'Q_CONT_01','Q_CONT_02','Q_CONT_03','Q_CONT_04',
-    'Q_LAB_01','Q_LAB_02','Q_LAB_03','Q_LAB_04',
-  ];
+    // ── 2. Rate Limiting (للمدخلات بالرقم القومي) ─────────────────
+    if (payload.nationalId && typeof isRateLimited === 'function' && isRateLimited(payload.nationalId)) {
+      return { success: false, error: 'تم تجاوز الحد المسموح. حاول لاحقاً' };
+    }
 
-  var row = [
-    surveyId,                           // A: surveyId
-    now,                                // B: timestamp
-    String(payload.nationalId),        // C: nationalId
-    payload.name,                      // D: name
-    String(payload.phone),             // E: phone
-    payload.category     || '',        // F: category
-    payload.providerCode || '',        // G: providerCode
-    payload.providerName || '',        // H: providerName
-    extractLocation(payload.providerCode), // I: location
-  ];
+    // ── 3. حساب متوسط درجة الرضا ─────────────────────────────────
+    var ans = payload.answers || {};
+    var total = 0, count = 0;
+    Object.keys(ans).forEach(function(k) {
+      var val = ans[k];
+      if (!val) return;
+      if (val === 'راضٍ جداً' || val === 'راضي جداً') { total += 100; count++; }
+      else if (val === 'راضٍ' || val === 'راضي') { total += 67; count++; }
+      else if (val === 'غير راضٍ' || val === 'غير راضي') { total += 20; count++; }
+      else {
+        var num = ratingToNumber(val);
+        if (num > 0) { total += (num / 5) * 100; count++; }
+      }
+    });
+    var avgScore = count > 0 ? Math.round(total / count) : 0;
 
-  // إضافة إجابات الأسئلة بالترتيب
-  ALL_Q.forEach(function(qCode) {
-    row.push(ans[qCode] !== undefined && ans[qCode] !== null ? String(ans[qCode]) : '');
-  });
+    // ── 4. توليد ID الاستبيان ────────────────────────────────────
+    var surveyId = generateId('SRV');
+    var now      = new Date();
 
-  row.push(avgScore); // آخر عمود: avgScore
+    // ── 5. حفظ الصف في شيت Surveys ───────────────────────────────
+    var row = [
+      surveyId,
+      now,
+      String(payload.nationalId || payload.teamName || ''),
+      String(payload.name || payload.employeeNumber || ''),
+      String(payload.phone || payload.sector || ''),
+      payload.category     || '',
+      payload.providerCode || '',
+      payload.providerName || '',
+      payload.location || (typeof extractLocation === 'function' ? extractLocation(payload.providerCode) : ''),
+      JSON.stringify(ans),
+      avgScore,
+    ];
 
-  // ── 6. الحفظ في الشيت ───────────────────────────────────────
-  appendRow(CONFIG.SHEETS.SURVEYS, row);
+    appendRow(CONFIG.SHEETS.SURVEYS, row);
 
-  // ── 7. AuditLog ──────────────────────────────────────────────
-  writeAuditLog('CREATE_SURVEY', surveyId,
-    'Category:' + payload.category + ' | AvgScore:' + avgScore, 'public_form');
+    writeAuditLog('CREATE_SURVEY', surveyId,
+      'Category:' + (payload.category || '') + ' | AvgScore:' + avgScore,
+      isFieldTeamFormat ? ('team_' + (payload.teamName || '')) : 'public_form');
 
-  return { success: true, id: surveyId, avgScore: avgScore };
+    return { success: true, id: surveyId, avgScore: avgScore };
+  } catch (e) {
+    Logger.log('saveSurvey Error: ' + e.message);
+    return { success: false, error: e.message };
+  }
+}
+
+/**
+ * إرجاع عدد الاستبيانات المنجزة لمنشأة وتصنيف محددين
+ */
+function getSurveyCounts(payload) {
+  try {
+    var providerName = String((payload && payload.providerName) || '');
+    var category     = String((payload && payload.category) || '');
+    var rows = getAllRows(CONFIG.SHEETS.SURVEYS);
+    var count = 0;
+    rows.forEach(function(r) {
+      var matchProv = !providerName || String(r.providerName || '') === providerName;
+      var matchCat  = !category || String(r.category || '') === category;
+      if (matchProv && matchCat) count++;
+    });
+    return { success: true, count: count };
+  } catch (e) {
+    Logger.log('getSurveyCounts Error: ' + e.message);
+    return { success: false, count: 0, error: e.message };
+  }
 }

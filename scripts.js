@@ -233,9 +233,8 @@ function goSurvey() {
     finalQs.forEach(function(q) { container.appendChild(buildQuestion(q)); });
   }
 
-  // ═══ إظهار أبرز الملاحظات السابقة ═══
-  var notesBox = document.getElementById('notesHighlightSection');
-  if (notesBox) notesBox.style.display = 'block';
+  // ═══ إظهار أبرز الملاحظات السابقة ديناميكياً حسب المنشأة ═══
+  renderDynamicFacilityNotes(APP.providerName);
 
   // Handle Stats Board
   var statsBoard = document.getElementById('statsBoard');
@@ -246,10 +245,19 @@ function goSurvey() {
   statsBoard.style.display = 'grid'; 
   statDone.innerHTML = '<span class="spinner-small"></span>';
 
-  if (typeof HOSPITAL_TARGETS !== 'undefined' && HOSPITAL_TARGETS[APP.providerName] && HOSPITAL_TARGETS[APP.providerName].breakdown && HOSPITAL_TARGETS[APP.providerName].breakdown[APP.category]) {
-    var targetData = HOSPITAL_TARGETS[APP.providerName];
-    document.getElementById('statTotal').textContent = targetData.total_monthly.toLocaleString('en-US');
-    document.getElementById('statSample').textContent = targetData.breakdown[APP.category].toLocaleString('en-US');
+  var targetData = (typeof HOSPITAL_TARGETS !== 'undefined') ? HOSPITAL_TARGETS[APP.providerName] : null;
+  var targetSample = null;
+  if (targetData) {
+    if (targetData.breakdown && targetData.breakdown[APP.category] !== undefined) {
+      targetSample = targetData.breakdown[APP.category];
+    } else if (targetData.sample !== undefined) {
+      targetSample = targetData.sample;
+    }
+  }
+
+  if (targetData && targetSample !== null) {
+    document.getElementById('statTotal').textContent = (targetData.total_monthly || 0).toLocaleString('en-US');
+    document.getElementById('statSample').textContent = Number(targetSample).toLocaleString('en-US');
     cardTotal.style.display = 'flex';
     cardSample.style.display = 'flex';
     statsBoard.style.gridTemplateColumns = 'repeat(3, 1fr)';
@@ -268,14 +276,56 @@ function goSurvey() {
   .then(function(r) { return r.json(); })
   .then(function(res) {
     if(res && res.success) {
-      statDone.textContent = res.count.toLocaleString('en-US');
+      var doneNum = Number(res.count || 0);
+      if (targetSample && targetSample > 0) {
+        var pct = Math.min(999, Math.round((doneNum / targetSample) * 100));
+        statDone.textContent = doneNum.toLocaleString('en-US') + ' (' + pct + '%)';
+      } else {
+        statDone.textContent = doneNum.toLocaleString('en-US');
+      }
     } else {
       statDone.textContent = 'خطأ';
     }
   })
-  .catch(function(e) { statDone.textContent = 'تعذر'; });
+  .catch(function() { statDone.textContent = 'تعذر'; });
 
   goStep(6);
+}
+
+function renderDynamicFacilityNotes(providerName) {
+  var notesBox = document.getElementById('notesHighlightSection');
+  var tagsGrid = document.getElementById('notesTagsGrid');
+  var summaryItems = document.getElementById('successSummaryItems');
+  var summaryTitle = document.querySelector('#successNotesSummary h3');
+
+  var facNotes = null;
+  if (typeof window.FACILITY_NOTES_DATA !== 'undefined' && Array.isArray(window.FACILITY_NOTES_DATA)) {
+    facNotes = window.FACILITY_NOTES_DATA.find(function(f) { return f.name === providerName; });
+  }
+
+  if (facNotes && Array.isArray(facNotes.highlights) && facNotes.highlights.length > 0) {
+    if (tagsGrid) {
+      tagsGrid.innerHTML = facNotes.highlights.slice(0, 5).map(function(h) {
+        var cls = h.severity === 'high' ? 'red' : (h.severity === 'positive' ? 'green' : 'orange');
+        return '<span class="note-tag ' + cls + '">' + (h.icon || '📌') + ' ' + h.title + '</span>';
+      }).join('');
+    }
+    if (notesBox) notesBox.style.display = 'block';
+
+    if (summaryTitle) summaryTitle.textContent = '📊 أبرز ملاحظات المنتفعين في ' + providerName;
+    if (summaryItems) {
+      summaryItems.innerHTML = facNotes.highlights.slice(0, 4).map(function(h) {
+        var cls = h.severity === 'high' ? 'red' : (h.severity === 'positive' ? 'green' : 'orange');
+        return '<div class="summary-item ' + cls + '">' +
+          '<span class="summary-icon">' + (h.icon || '📝') + '</span>' +
+          '<div><strong>' + h.title + '</strong><small>' + (h.text || h.category) + '</small></div>' +
+        '</div>';
+      }).join('');
+    }
+  } else {
+    if (notesBox) notesBox.style.display = 'none';
+    if (summaryTitle) summaryTitle.textContent = '📊 أبرز محاور التقييم الميداني — ' + (providerName || 'فرع الأقصر');
+  }
 }
 
 function buildSectionTitle(text) {

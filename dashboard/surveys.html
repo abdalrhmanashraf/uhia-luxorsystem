@@ -9,7 +9,7 @@
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script src="../config.js?v=7"></script>
 <script src="notes_data.js?v=5"></script>
-<link rel="stylesheet" href="dashboard.css?v=8">
+<link rel="stylesheet" href="dashboard.css?v=9">
 </head>
 <body>
 
@@ -44,7 +44,16 @@
 
       <div class="page-header">
         <h1>🏥 لوحة مؤشرات جودة الخدمة الصحية</h1>
-        <button class="btn-refresh" onclick="loadData()">🔄 تحديث البيانات</button>
+        <div class="header-actions">
+          <button class="btn-export" id="btnExportSurveyReport" onclick="exportSurveyReportCSV()" disabled>📥 تصدير التقرير (Excel / CSV)</button>
+          <button class="btn-print" onclick="window.print()">🖨️ طباعة / PDF</button>
+          <button class="btn-refresh" onclick="loadData(true)">🔄 تحديث البيانات</button>
+        </div>
+      </div>
+
+      <div id="dashAlertBanner" class="dash-alert-banner" role="alert">
+        <span id="dashAlertText"></span>
+        <button class="dash-alert-retry" onclick="loadData(true)">🔄 إعادة المحاولة</button>
       </div>
 
       <!-- KPIs -->
@@ -133,6 +142,11 @@
               <span class="panel-badge yellow">مقارنة الأداء</span>
             </div>
             <p class="panel-desc">يُرتّب المنشآت من الأعلى إلى الأدنى وفق متوسط رضا المنتفعين. اللون الأخضر يعني أداء ممتازاً (≥70%)، والأصفر متوسطاً، والأحمر يستدعي تدخلاً عاجلاً.</p>
+            <div class="chart-filter-pills" id="facRankFilterPills">
+              <button class="filter-pill active" onclick="setFacRankFilter('all', this)">الكل</button>
+              <button class="filter-pill" onclick="setFacRankFilter('hospital', this)">المستشفيات</button>
+              <button class="filter-pill" onclick="setFacRankFilter('unit', this)">الوحدات والمراكز</button>
+            </div>
             <div class="panel-insight insight-info" id="smartInsightFac">
               <span>💡</span><span>جارٍ تحليل البيانات...</span>
             </div>
@@ -178,7 +192,12 @@
             <div class="panel-title"><span class="title-icon">🌡️</span> الخريطة الحرارية — أداء المنشآت عبر المحاور</div>
             <span class="panel-badge red">كشف نقاط الضعف</span>
           </div>
-          <p class="panel-desc">تعرض هذه الخريطة أداء كل منشأة في كل محور خدمة بشكل مرئي: المربعات الخضراء تعني رضا مرتفعاً، والصفراء متوسطة، والحمراء تحتاج تدخلاً. بلمحة واحدة تتكشف المشكلة الحقيقية في كل مستشفى.</p>
+          <p class="panel-desc">تعرض هذه الخريطة أداء كل منشأة في كل محور خدمة بشكل مرئي: المربعات الخضراء تعني رضا مرتفعاً، والصفراء متوسطة، والحمراء تحتاج تدخلاً. بلمحة واحدة تتكشف المشكلة الحقيقية في كل منشأة.</p>
+          <div class="chart-filter-pills" id="heatmapFilterPills">
+            <button class="filter-pill active" onclick="setHeatmapFilter('all', this)">الكل (الأعلى تردداً)</button>
+            <button class="filter-pill" onclick="setHeatmapFilter('hospital', this)">المستشفيات</button>
+            <button class="filter-pill" onclick="setHeatmapFilter('unit', this)">الوحدات والمراكز</button>
+          </div>
           <div class="panel-insight insight-info" id="smartInsightHeatmap">
             <span>💡</span><span>جارٍ تحليل البيانات...</span>
           </div>
@@ -275,14 +294,14 @@
       </div>
 
       <!-- Row 9: Recent Surveys (compact) -->
-      <div class="chart-panel mt-24" style="max-width:560px; margin-right:0;">
+      <div class="chart-panel mt-24">
         <div class="panel-header-block">
           <div class="panel-title"><span class="title-icon">🕐</span> آخر الاستبيانات المُسجَّلة</div>
-          <p class="panel-desc" style="margin-top:6px;">أحدث 10 استبيانات تم تسجيلها مع نسبة الرضا لكل منشأة.</p>
+          <p class="panel-desc" style="margin-top:6px;">أحدث الاستبيانات المسجلة في المستشفيات والوحدات والمراكز مع التاريخ ونسبة الرضا.</p>
         </div>
         <div class="table-responsive">
           <table class="data-table">
-            <thead><tr><th>المنشأة</th><th>نسبة الرضا</th></tr></thead>
+            <thead><tr><th>التاريخ</th><th>المنشأة</th><th>التصنيف</th><th>نسبة الرضا</th></tr></thead>
             <tbody id="recentSurveysBody"></tbody>
           </table>
         </div>
@@ -297,6 +316,9 @@
 
       <div class="page-header">
         <h1>👥 لوحة أداء الفرق الميدانية</h1>
+        <div class="header-actions">
+          <button class="btn-export" id="btnExportTeams" onclick="exportTeamsCSV()" disabled>📥 تصدير أداء الفرق (CSV)</button>
+        </div>
       </div>
 
       <!-- Team Mixed Chart + Top 3 -->
@@ -409,7 +431,10 @@
             <h1>📝 سجل ومصفوفة ملاحظات ومقترحات المنتفعين</h1>
             <p style="color:#94a3b8;font-size:0.9rem;margin-top:4px;">تحليل نوعي شامل واستخراج لكافة الشكاوى والمقترحات الميدانية من شيت الاستبيانات (UHIA-LuxorSystem 5)</p>
           </div>
-          <span class="notes-header-badge">📊 تم الفرز والتصنيف من 7,506 استبيان</span>
+          <div class="header-actions">
+            <button class="btn-export" onclick="exportNotesCSV()">📥 تصدير الملاحظات (Excel / CSV)</button>
+            <span class="notes-header-badge">📊 تم الفرز والتصنيف من 7,506 استبيان</span>
+          </div>
         </div>
       </div>
 
@@ -477,6 +502,6 @@
   <p>جارٍ تحميل بيانات الأداء...</p>
 </div>
 
-<script src="surveys.js?v=7"></script>
+<script src="surveys.js?v=9"></script>
 </body>
 </html>
