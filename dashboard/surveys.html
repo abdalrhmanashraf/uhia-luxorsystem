@@ -8,9 +8,9 @@
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
 <script src="../config.js?v=62"></script>
-<script src="../data.js?v=62"></script>
+<script src="../data.js?v=63"></script>
 <script src="notes_data.js?v=6"></script>
-<link rel="stylesheet" href="dashboard.css?v=60">
+<link rel="stylesheet" href="dashboard.css?v=61">
 </head>
 <body>
 
@@ -382,35 +382,82 @@
          ═══════════════════════════════════ -->
     <section id="targets">
       <div class="page-header">
-        <h1>🎯 متابعة تحقيق المستهدف (10%) للمنشآت</h1>
+        <h1>🎯 متابعة تحقيق المستهدف (10%) — المستشفيات (6) والوحدات (54)</h1>
         <div class="header-actions">
           <button class="btn-export" id="btnExportTargets" onclick="exportTargetsCSV()" disabled>📥 تصدير جدول المستهدفات (CSV)</button>
+        </div>
+      </div>
+
+      <!-- Targets Summary KPIs -->
+      <div class="notes-kpi-grid" style="margin-bottom:18px;">
+        <div class="notes-kpi-item">
+          <div>
+            <div class="notes-kpi-title">إجمالي المستهدف (10%) للفلتر</div>
+            <div class="notes-kpi-num" style="color:#3b82f6;" id="tgtKpiGoal">—</div>
+          </div>
+          <div class="notes-kpi-icon">🎯</div>
+        </div>
+        <div class="notes-kpi-item">
+          <div>
+            <div class="notes-kpi-title">إجمالي المُنجز في الفترة</div>
+            <div class="notes-kpi-num" style="color:#10b981;" id="tgtKpiDone">—</div>
+          </div>
+          <div class="notes-kpi-icon">✅</div>
+        </div>
+        <div class="notes-kpi-item">
+          <div>
+            <div class="notes-kpi-title">نسبة التحقيق الإجمالية</div>
+            <div class="notes-kpi-num" style="color:#f59e0b;" id="tgtKpiPct">—</div>
+          </div>
+          <div class="notes-kpi-icon">📈</div>
+        </div>
+        <div class="notes-kpi-item">
+          <div>
+            <div class="notes-kpi-title">منشآت متبقية / لم تبدأ (0)</div>
+            <div class="notes-kpi-num" style="color:#ef4444;" id="tgtKpiZero">—</div>
+          </div>
+          <div class="notes-kpi-icon">⏳</div>
+        </div>
+      </div>
+
+      <!-- Targets Filter Toolbar -->
+      <div class="notes-toolbar">
+        <input type="search" id="targetsSearchInput" class="notes-search-input" placeholder="🔍 ابحث باسم المنشأة أو المركز أو الفريق..." oninput="renderTargetsTable(LAST_SURVEY_DATA, LAST_COMPARE_DATA)">
+        <div class="chart-filter-pills" id="targetsFilterPills">
+          <button class="filter-pill active" onclick="setTargetsFilter('all', this)">الكل (60)</button>
+          <button class="filter-pill" onclick="setTargetsFilter('hospital', this)">🏥 المستشفيات (6)</button>
+          <button class="filter-pill" onclick="setTargetsFilter('unit', this)">🩺 الوحدات والمراكز (54)</button>
+          <button class="filter-pill" onclick="setTargetsFilter('behind', this)">🚨 متأخرة (&lt;50%)</button>
+          <button class="filter-pill" onclick="setTargetsFilter('zero', this)">⏳ لم تبدأ (0)</button>
         </div>
       </div>
 
       <div class="chart-panel">
         <div class="panel-header-block">
           <div class="panel-title-row">
-            <div class="panel-title"><span class="title-icon">📊</span> موقف الإنجاز مقابل المستهدف خلال الفترة المحددة</div>
+            <div class="panel-title"><span class="title-icon">📊</span> موقف الإنجاز مقابل مستهدف الكوارتر (10% من التردد)</div>
             <span class="panel-badge green" id="targetsPeriodBadge">—</span>
           </div>
-          <p class="panel-desc">يقارن عدد الاستبيانات المُنجزة لكل منشأة خلال الفترة المختارة مقابل مستهدف العينة (10% من التردد) مع إبراز الفارق عن فترة المقارنة إن وُجدت.</p>
+          <p class="panel-desc">يعرض جميع المنشآت المستهدفة (الـ 6 مستشفيات بتفصيل أقسامها + الـ 54 وحدة ومركز طب أسرة) مع التردد والمستهدف والمُنجز والمتبقي ونسبة الرضا.</p>
         </div>
         <div class="table-responsive">
           <table class="data-table">
             <thead>
               <tr>
                 <th>المنشأة</th>
-                <th>التصنيف</th>
-                <th>المُنجز بالفترة</th>
+                <th>النوع / المركز</th>
+                <th>الفريق</th>
+                <th>التردد</th>
                 <th>المستهدف (10%)</th>
+                <th>المُنجز</th>
+                <th>المتبقي</th>
                 <th>نسبة التحقيق</th>
-                <th>نسبة الرضا</th>
-                <th>مقارنة بالفترة السابقة</th>
+                <th>الرضا</th>
+                <th>مقارنة</th>
               </tr>
             </thead>
             <tbody id="targetsProgressBody">
-              <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px;">جارٍ تحميل البيانات...</td></tr>
+              <tr><td colspan="10" style="text-align:center;color:#94a3b8;padding:24px;">جارٍ تحميل البيانات...</td></tr>
             </tbody>
           </table>
         </div>
@@ -608,6 +655,6 @@
   <p>جارٍ تحميل بيانات الأداء...</p>
 </div>
 
-<script src="surveys.js?v=60"></script>
+<script src="surveys.js?v=61"></script>
 </body>
 </html>

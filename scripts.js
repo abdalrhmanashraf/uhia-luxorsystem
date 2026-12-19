@@ -394,18 +394,14 @@ function loadFacilityTargetAndCount() {
   statsBoard.style.display = 'grid';
   statDone.innerHTML = '<span class="spinner-small"></span>';
 
-  var targetData = (typeof HOSPITAL_TARGETS !== 'undefined') ? HOSPITAL_TARGETS[APP.providerName] : null;
-  var targetSample = null;
-  if (targetData) {
-    if (targetData.breakdown && targetData.breakdown[APP.category] !== undefined) {
-      targetSample = targetData.breakdown[APP.category];
-    } else if (targetData.sample !== undefined) {
-      targetSample = targetData.sample;
-    }
-  }
+  var resolved = (typeof window.getFacilityTarget === 'function')
+    ? window.getFacilityTarget(APP.providerName, APP.category)
+    : null;
+  var targetSample = resolved ? resolved.sample : null;
+  var totalMonthly = resolved ? resolved.total_monthly : null;
 
-  if (targetData && targetSample !== null) {
-    document.getElementById('statTotal').textContent = (targetData.total_monthly || 0).toLocaleString('en-US');
+  if (resolved && targetSample !== null) {
+    document.getElementById('statTotal').textContent = Number(totalMonthly || 0).toLocaleString('en-US');
     document.getElementById('statSample').textContent = Number(targetSample).toLocaleString('en-US');
     cardTotal.style.display = 'flex';
     cardSample.style.display = 'flex';

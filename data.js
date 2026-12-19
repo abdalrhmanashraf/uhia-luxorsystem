@@ -367,78 +367,730 @@ var STATIC_DATA = {
   }
 };
 
-// ─── أهداف المستشفيات (KPI Targets) ───
-var HOSPITAL_TARGETS = {
-  'مستشفى إيزيس التخصصي': {
-    total_monthly: 5787,
-    sample: 579,
-    breakdown: {
-      'المستشفيات - العيادات الخارجية': 405,
-      'المستشفيات - أقسام الطوارئ': 87,
-      'المستشفيات - الأقسام الداخلية': 87
+// ─── مستهدفات الكوارتر (6 مستشفيات بالأقسام + 54 وحدة ومركز رعاية أولية) ───
+var FACILITY_TARGETS = {
+  "مستشفى الأقصر الدولي": {
+    "type": "hospital",
+    "code": "CARE005",
+    "location": "الأقصر",
+    "total_monthly": 42527,
+    "sample": 4253,
+    "daily_avg": 425.3,
+    "breakdown": {
+      "المستشفيات - العيادات الخارجية": 2276,
+      "المستشفيات - أقسام الطوارئ": 1819,
+      "المستشفيات - الأقسام الداخلية": 158
+    },
+    "freq_breakdown": {
+      "المستشفيات - العيادات الخارجية": 22756,
+      "المستشفيات - أقسام الطوارئ": 18193,
+      "المستشفيات - الأقسام الداخلية": 1578
     }
   },
-  'مستشفى الأطفال التخصصي': {
-    total_monthly: 8367,
-    sample: 837,
-    breakdown: {
-      'المستشفيات - العيادات الخارجية': 586,
-      'المستشفيات - أقسام الطوارئ': 126,
-      'المستشفيات - الأقسام الداخلية': 125
+  "مستشفى طيبة التخصصي": {
+    "type": "hospital",
+    "code": "CARE001",
+    "location": "إسنا",
+    "total_monthly": 36018,
+    "sample": 3603,
+    "daily_avg": 360.3,
+    "breakdown": {
+      "المستشفيات - العيادات الخارجية": 2065,
+      "المستشفيات - أقسام الطوارئ": 1361,
+      "المستشفيات - الأقسام الداخلية": 177
+    },
+    "freq_breakdown": {
+      "المستشفيات - العيادات الخارجية": 20648,
+      "المستشفيات - أقسام الطوارئ": 13605,
+      "المستشفيات - الأقسام الداخلية": 1765
     }
   },
-  'مستشفى الأقصر الدولي': {
-    total_monthly: 35759,
-    sample: 3576,
-    breakdown: {
-      'المستشفيات - العيادات الخارجية': 2503,
-      'المستشفيات - أقسام الطوارئ': 536,
-      'المستشفيات - الأقسام الداخلية': 537
+  "مستشفى حورس التخصصي": {
+    "type": "hospital",
+    "code": "CARE002",
+    "location": "أرمنت",
+    "total_monthly": 30213,
+    "sample": 3022,
+    "daily_avg": 302.2,
+    "breakdown": {
+      "المستشفيات - العيادات الخارجية": 2043,
+      "المستشفيات - أقسام الطوارئ": 872,
+      "المستشفيات - الأقسام الداخلية": 107
+    },
+    "freq_breakdown": {
+      "المستشفيات - العيادات الخارجية": 20431,
+      "المستشفيات - أقسام الطوارئ": 8716,
+      "المستشفيات - الأقسام الداخلية": 1066
     }
   },
-  'المجمع الطبي الدولي': {
-    total_monthly: 35759,
-    sample: 3576,
-    breakdown: {
-      'المستشفيات - العيادات الخارجية': 2503,
-      'المستشفيات - أقسام الطوارئ': 536,
-      'المستشفيات - الأقسام الداخلية': 537
+  "مستشفى الكرنك الدولي": {
+    "type": "hospital",
+    "code": "CARE004",
+    "location": "الأقصر",
+    "total_monthly": 35715,
+    "sample": 3572,
+    "daily_avg": 357.2,
+    "breakdown": {
+      "المستشفيات - العيادات الخارجية": 1765,
+      "المستشفيات - أقسام الطوارئ": 1690,
+      "المستشفيات - الأقسام الداخلية": 117
+    },
+    "freq_breakdown": {
+      "المستشفيات - العيادات الخارجية": 17645,
+      "المستشفيات - أقسام الطوارئ": 16898,
+      "المستشفيات - الأقسام الداخلية": 1172
     }
   },
-  'مستشفى العديسات التخصصي': {
-    total_monthly: 8367,
-    sample: 837,
-    breakdown: {
-      'المستشفيات - العيادات الخارجية': 586,
-      'المستشفيات - أقسام الطوارئ': 126,
-      'المستشفيات - الأقسام الداخلية': 125
+  "مستشفى العديسات التخصصي": {
+    "type": "hospital",
+    "code": "CARE003",
+    "location": "أرمنت - شرق",
+    "total_monthly": 10766,
+    "sample": 1076,
+    "daily_avg": 107.6,
+    "breakdown": {
+      "المستشفيات - العيادات الخارجية": 656,
+      "المستشفيات - أقسام الطوارئ": 347,
+      "المستشفيات - الأقسام الداخلية": 73
+    },
+    "freq_breakdown": {
+      "المستشفيات - العيادات الخارجية": 6564,
+      "المستشفيات - أقسام الطوارئ": 3470,
+      "المستشفيات - الأقسام الداخلية": 732
     }
   },
-  'مستشفى طيبة التخصصي': {
-    total_monthly: 29814,
-    sample: 2981,
-    breakdown: {
-      'المستشفيات - العيادات الخارجية': 2087,
-      'المستشفيات - أقسام الطوارئ': 447,
-      'المستشفيات - الأقسام الداخلية': 447
+  "مستشفى إيزيس التخصصي": {
+    "type": "hospital",
+    "code": "CARE006",
+    "location": "الأقصر",
+    "total_monthly": 6564,
+    "sample": 656,
+    "daily_avg": 65.6,
+    "breakdown": {
+      "المستشفيات - العيادات الخارجية": 423,
+      "المستشفيات - أقسام الطوارئ": 171,
+      "المستشفيات - الأقسام الداخلية": 62
+    },
+    "freq_breakdown": {
+      "المستشفيات - العيادات الخارجية": 4233,
+      "المستشفيات - أقسام الطوارئ": 1711,
+      "المستشفيات - الأقسام الداخلية": 620
     }
   },
-  'مستشفى حورس التخصصي': {
-    total_monthly: 27257,
-    sample: 2726,
-    breakdown: {
-      'المستشفيات - العيادات الخارجية': 1908,
-      'المستشفيات - أقسام الطوارئ': 409,
-      'المستشفيات - الأقسام الداخلية': 409
-    }
+  "مركز طب منشأة العماري": {
+    "type": "unit",
+    "code": "UNIT047",
+    "location": "الأقصر",
+    "team": "عبد الرحمن",
+    "total_monthly": 3526,
+    "quarter_total": 10577,
+    "sample": 353,
+    "daily_avg": 35.3
   },
-  'مستشفى الكرنك الدولي': {
-    total_monthly: 30336,
-    sample: 3034,
-    breakdown: {
-      'المستشفيات - العيادات الخارجية': 2124,
-      'المستشفيات - أقسام الطوارئ': 455,
-      'المستشفيات - الأقسام الداخلية': 455
-    }
+  "وحدة طب أسرة الشيخ موسى": {
+    "type": "unit",
+    "code": "UNIT048",
+    "location": "الأقصر",
+    "team": "عبد الرحمن",
+    "total_monthly": 3188,
+    "quarter_total": 9565,
+    "sample": 319,
+    "daily_avg": 31.9
+  },
+  "وحدة طب أسرة القباحي الغربي": {
+    "type": "unit",
+    "code": "UNIT044",
+    "location": "الأقصر",
+    "team": "عبد الرحمن",
+    "total_monthly": 2191,
+    "quarter_total": 6572,
+    "sample": 219,
+    "daily_avg": 21.9
+  },
+  "مركز طب أسرة العوامية": {
+    "type": "unit",
+    "code": "UNIT052",
+    "location": "الأقصر",
+    "team": "عبد الرحمن",
+    "total_monthly": 4334,
+    "quarter_total": 13002,
+    "sample": 433,
+    "daily_avg": 43.3
+  },
+  "مركز طب أسرة الزناقطة": {
+    "type": "unit",
+    "code": "UNIT051",
+    "location": "الأقصر",
+    "team": "عبد الرحمن",
+    "total_monthly": 1115,
+    "quarter_total": 3345,
+    "sample": 112,
+    "daily_avg": 11.2
+  },
+  "مركز طب أسرة الأقصر": {
+    "type": "unit",
+    "code": "UNIT045",
+    "location": "الأقصر",
+    "team": "عبد الرحمن",
+    "total_monthly": 3536,
+    "quarter_total": 10609,
+    "sample": 354,
+    "daily_avg": 35.4
+  },
+  "مركز طب أسرة الكرنك الجديد": {
+    "type": "unit",
+    "code": "UNIT049",
+    "location": "الأقصر",
+    "team": "عبد الرحمن",
+    "total_monthly": 4906,
+    "quarter_total": 14718,
+    "sample": 491,
+    "daily_avg": 49.1
+  },
+  "وحدة طب أسرة نجع الخطباء": {
+    "type": "unit",
+    "code": "UNIT046",
+    "location": "الأقصر",
+    "team": "عبد الرحمن",
+    "total_monthly": 2376,
+    "quarter_total": 7127,
+    "sample": 238,
+    "daily_avg": 23.8
+  },
+  "وحدة طب أسرة الدولي": {
+    "type": "unit",
+    "code": "UNIT050",
+    "location": "الأقصر",
+    "team": "عبد الرحمن",
+    "total_monthly": 2499,
+    "quarter_total": 7498,
+    "sample": 250,
+    "daily_avg": 25.0
+  },
+  "وحدة طب أسرة الحبيل": {
+    "type": "unit",
+    "code": "UNIT054",
+    "location": "البياضية",
+    "team": "عبد الرحمن",
+    "total_monthly": 2388,
+    "quarter_total": 7163,
+    "sample": 239,
+    "daily_avg": 23.9
+  },
+  "وحدة طب أسرة البغدادي": {
+    "type": "unit",
+    "code": "UNIT053",
+    "location": "البياضية",
+    "team": "عبد الرحمن",
+    "total_monthly": 2766,
+    "quarter_total": 8298,
+    "sample": 277,
+    "daily_avg": 27.7
+  },
+  "وحدة طب أسرة طيبة": {
+    "type": "unit",
+    "code": "UNIT055",
+    "location": "الزينية",
+    "team": "هاني",
+    "total_monthly": 1598,
+    "quarter_total": 4795,
+    "sample": 160,
+    "daily_avg": 16.0
+  },
+  "وحدة طب أسرة أبو طربوش": {
+    "type": "unit",
+    "code": "UNIT056",
+    "location": "الزينية",
+    "team": "هاني",
+    "total_monthly": 2689,
+    "quarter_total": 8067,
+    "sample": 269,
+    "daily_avg": 26.9
+  },
+  "وحدة طب أسرة المريس": {
+    "type": "unit",
+    "code": "UNIT031",
+    "location": "الطود",
+    "team": "هاني",
+    "total_monthly": 2972,
+    "quarter_total": 8915,
+    "sample": 297,
+    "daily_avg": 29.7
+  },
+  "وحدة طب أسرة العديسات قبلي": {
+    "type": "unit",
+    "code": "UNIT036",
+    "location": "الطود",
+    "team": "هاني",
+    "total_monthly": 3058,
+    "quarter_total": 9173,
+    "sample": 306,
+    "daily_avg": 30.6
+  },
+  "وحدة طب أسرة الضمان": {
+    "type": "unit",
+    "code": "UNIT035",
+    "location": "الطود",
+    "team": "هاني",
+    "total_monthly": 1801,
+    "quarter_total": 5404,
+    "sample": 180,
+    "daily_avg": 18.0
+  },
+  "مركز طب أسرة الطود": {
+    "type": "unit",
+    "code": "UNIT033",
+    "location": "الطود",
+    "team": "هاني",
+    "total_monthly": 4121,
+    "quarter_total": 12362,
+    "sample": 412,
+    "daily_avg": 41.2
+  },
+  "وحدة طب أسرة منشية النوبة": {
+    "type": "unit",
+    "code": "UNIT034",
+    "location": "الطود",
+    "team": "هاني",
+    "total_monthly": 787,
+    "quarter_total": 2362,
+    "sample": 79,
+    "daily_avg": 7.9
+  },
+  "وحدة طب أسرة البعيرات": {
+    "type": "unit",
+    "code": "UNIT037",
+    "location": "القرنة",
+    "team": "عبد الرحمن",
+    "total_monthly": 1851,
+    "quarter_total": 5554,
+    "sample": 185,
+    "daily_avg": 18.5
+  },
+  "وحدة طب أسرة القبلي قمولا": {
+    "type": "unit",
+    "code": "UNIT038",
+    "location": "القرنة",
+    "team": "عبد الرحمن",
+    "total_monthly": 1388,
+    "quarter_total": 4163,
+    "sample": 139,
+    "daily_avg": 13.9
+  },
+  "وحدة طب أسرة آل عثمان": {
+    "type": "unit",
+    "code": "UNIT039",
+    "location": "القرنة",
+    "team": "عبد الرحمن",
+    "total_monthly": 1322,
+    "quarter_total": 3967,
+    "sample": 132,
+    "daily_avg": 13.2
+  },
+  "وحدة طب أسرة نجع البركة": {
+    "type": "unit",
+    "code": "UNIT040",
+    "location": "القرنة",
+    "team": "عبد الرحمن",
+    "total_monthly": 1453,
+    "quarter_total": 4359,
+    "sample": 145,
+    "daily_avg": 14.5
+  },
+  "مركز طب أسرة الشهيد محمود ناصر": {
+    "type": "unit",
+    "code": "UNIT043",
+    "location": "القرنة",
+    "team": "عبد الرحمن",
+    "total_monthly": 2330,
+    "quarter_total": 6990,
+    "sample": 233,
+    "daily_avg": 23.3
+  },
+  "وحدة طب أسرة الأقالتة": {
+    "type": "unit",
+    "code": "UNIT042",
+    "location": "القرنة",
+    "team": "عبد الرحمن",
+    "total_monthly": 2973,
+    "quarter_total": 8918,
+    "sample": 297,
+    "daily_avg": 29.7
+  },
+  "وحدة طب أسرة حاجر الرزيقات بحري": {
+    "type": "unit",
+    "code": "UNIT026",
+    "location": "أرمنت",
+    "team": "أحمد إسماعيل",
+    "total_monthly": 1554,
+    "quarter_total": 4662,
+    "sample": 155,
+    "daily_avg": 15.5
+  },
+  "وحدة طب أسرة أبو دغار": {
+    "type": "unit",
+    "code": "UNIT025",
+    "location": "أرمنت",
+    "team": "أحمد إسماعيل",
+    "total_monthly": 1480,
+    "quarter_total": 4439,
+    "sample": 148,
+    "daily_avg": 14.8
+  },
+  "وحدة طب أسرة الرزيقات بحري": {
+    "type": "unit",
+    "code": "UNIT022",
+    "location": "أرمنت",
+    "team": "أحمد إسماعيل",
+    "total_monthly": 1716,
+    "quarter_total": 5149,
+    "sample": 172,
+    "daily_avg": 17.2
+  },
+  "وحدة طب أسرة حاجر المحاميد قبلي": {
+    "type": "unit",
+    "code": "UNIT021",
+    "location": "أرمنت",
+    "team": "أحمد إسماعيل",
+    "total_monthly": 1616,
+    "quarter_total": 4849,
+    "sample": 162,
+    "daily_avg": 16.2
+  },
+  "مركز طب أسرة أرمنت الحيط": {
+    "type": "unit",
+    "code": "UNIT023",
+    "location": "أرمنت",
+    "team": "أحمد إسماعيل",
+    "total_monthly": 4193,
+    "quarter_total": 12579,
+    "sample": 419,
+    "daily_avg": 41.9
+  },
+  "وحدة طب أسرة الرياينة": {
+    "type": "unit",
+    "code": "UNIT029",
+    "location": "أرمنت",
+    "team": "أحمد إسماعيل",
+    "total_monthly": 2711,
+    "quarter_total": 8134,
+    "sample": 271,
+    "daily_avg": 27.1
+  },
+  "مركز طب أسرة الشهيد د. محمد بغدادي": {
+    "type": "unit",
+    "code": "UNIT030",
+    "location": "أرمنت",
+    "team": "أحمد إسماعيل",
+    "total_monthly": 2274,
+    "quarter_total": 6822,
+    "sample": 227,
+    "daily_avg": 22.7
+  },
+  "وحدة طب أسرة جزيرة أرمنت الحيط": {
+    "type": "unit",
+    "code": "UNIT027",
+    "location": "أرمنت",
+    "team": "أحمد إسماعيل",
+    "total_monthly": 852,
+    "quarter_total": 2557,
+    "sample": 85,
+    "daily_avg": 8.5
+  },
+  "وحدة طب أسرة أرمنت الوابورات": {
+    "type": "unit",
+    "code": "UNIT028",
+    "location": "أرمنت",
+    "team": "أحمد إسماعيل",
+    "total_monthly": 2043,
+    "quarter_total": 6128,
+    "sample": 204,
+    "daily_avg": 20.4
+  },
+  "وحدة طب أسرة الرزيقات قبلي": {
+    "type": "unit",
+    "code": "UNIT024",
+    "location": "أرمنت",
+    "team": "أحمد إسماعيل",
+    "total_monthly": 2693,
+    "quarter_total": 8079,
+    "sample": 269,
+    "daily_avg": 26.9
+  },
+  "وحدة طب أسرة الزنيقة": {
+    "type": "unit",
+    "code": "UNIT004",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 1192,
+    "quarter_total": 3577,
+    "sample": 119,
+    "daily_avg": 11.9
+  },
+  "وحدة طب أسرة القرايا": {
+    "type": "unit",
+    "code": "UNIT012",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 2394,
+    "quarter_total": 7181,
+    "sample": 239,
+    "daily_avg": 23.9
+  },
+  "وحدة طب أسرة أحمد سعيد": {
+    "type": "unit",
+    "code": "UNIT007",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 1601,
+    "quarter_total": 4804,
+    "sample": 160,
+    "daily_avg": 16.0
+  },
+  "وحدة طب أسرة الدبابية": {
+    "type": "unit",
+    "code": "UNIT008",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 2660,
+    "quarter_total": 7981,
+    "sample": 266,
+    "daily_avg": 26.6
+  },
+  "وحدة طب أسرة الحليلة": {
+    "type": "unit",
+    "code": "UNIT002",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 733,
+    "quarter_total": 2199,
+    "sample": 73,
+    "daily_avg": 7.3
+  },
+  "وحدة طب أسرة الهنادي": {
+    "type": "unit",
+    "code": "UNIT009",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 912,
+    "quarter_total": 2736,
+    "sample": 91,
+    "daily_avg": 9.1
+  },
+  "وحدة طب أسرة توماس 2": {
+    "type": "unit",
+    "code": "UNIT005",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 1216,
+    "quarter_total": 3649,
+    "sample": 122,
+    "daily_avg": 12.2
+  },
+  "وحدة طب أسرة الزمامي": {
+    "type": "unit",
+    "code": "UNIT041",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 1052,
+    "quarter_total": 3157,
+    "sample": 105,
+    "daily_avg": 10.5
+  },
+  "وحدة طب أسرة الشغب": {
+    "type": "unit",
+    "code": "UNIT001",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 1950,
+    "quarter_total": 5849,
+    "sample": 195,
+    "daily_avg": 19.5
+  },
+  "وحدة طب أسرة الحلة": {
+    "type": "unit",
+    "code": "UNIT006",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 1355,
+    "quarter_total": 4064,
+    "sample": 135,
+    "daily_avg": 13.5
+  },
+  "مركز طب أسرة إسنا": {
+    "type": "unit",
+    "code": "UNIT010",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 4399,
+    "quarter_total": 13197,
+    "sample": 440,
+    "daily_avg": 44.0
+  },
+  "وحدة طب أسرة القرية": {
+    "type": "unit",
+    "code": "UNIT013",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 3351,
+    "quarter_total": 10053,
+    "sample": 335,
+    "daily_avg": 33.5
+  },
+  "وحدة طب أسرة زرنيخ": {
+    "type": "unit",
+    "code": "UNIT014",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 1649,
+    "quarter_total": 4948,
+    "sample": 165,
+    "daily_avg": 16.5
+  },
+  "وحدة طب أسرة العضايمة": {
+    "type": "unit",
+    "code": "UNIT019",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 1795,
+    "quarter_total": 5386,
+    "sample": 180,
+    "daily_avg": 18.0
+  },
+  "وحدة طب أسرة النجوع بحري": {
+    "type": "unit",
+    "code": "UNIT017",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 3403,
+    "quarter_total": 10210,
+    "sample": 340,
+    "daily_avg": 34.0
+  },
+  "وحدة طب أسرة النمسا": {
+    "type": "unit",
+    "code": "UNIT011",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 2409,
+    "quarter_total": 7228,
+    "sample": 241,
+    "daily_avg": 24.1
+  },
+  "مركز طب أسرة أصفون": {
+    "type": "unit",
+    "code": "UNIT015",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 3357,
+    "quarter_total": 10070,
+    "sample": 336,
+    "daily_avg": 33.6
+  },
+  "مركز طب أسرة الدير": {
+    "type": "unit",
+    "code": "UNIT018",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 4021,
+    "quarter_total": 12064,
+    "sample": 402,
+    "daily_avg": 40.2
+  },
+  "وحدة طب أسرة الدقيرة": {
+    "type": "unit",
+    "code": "UNIT016",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 2803,
+    "quarter_total": 8408,
+    "sample": 280,
+    "daily_avg": 28.0
+  },
+  "وحدة طب أسرة الغريرة": {
+    "type": "unit",
+    "code": "UNIT003",
+    "location": "إسنا",
+    "team": "شمس",
+    "total_monthly": 2192,
+    "quarter_total": 6577,
+    "sample": 219,
+    "daily_avg": 21.9
   }
 };
+
+// أسماء بديلة لضمان مطابقة 100% بين الشيتات والواجهة
+var FACILITY_TARGET_ALIASES = {
+  'مجمع الأقصر الطبي الدولي': 'مستشفى الأقصر الدولي',
+  'المجمع الطبي الدولي': 'مستشفى الأقصر الدولي',
+  'مستشفى طيبة التخصصي بإسنا': 'مستشفى طيبة التخصصي',
+  'مستشفى حورس التخصصي بأرمنت': 'مستشفى حورس التخصصي',
+  'مستشفى الأطفال التخصصي بالعديسات': 'مستشفى العديسات التخصصي',
+  'مستشفى الأطفال التخصصي': 'مستشفى العديسات التخصصي',
+  'مركز طب أسرة منشأة العماري': 'مركز طب منشأة العماري',
+  'وحدة طب أسرة الزناقطة': 'مركز طب أسرة الزناقطة',
+  'وحدة طب أسرة الخطباء': 'وحدة طب أسرة نجع الخطباء',
+  'وحدة طب أسرة مدامود ابوطربوش': 'وحدة طب أسرة أبو طربوش',
+  'وحدة طب أسرة القبلي قامولا': 'وحدة طب أسرة القبلي قمولا',
+  'مركز طب اسرة الشهيد محمود ناصر محجوب': 'مركز طب أسرة الشهيد محمود ناصر',
+  'وحدة طب أسرة حاجر الرزيقات': 'وحدة طب أسرة حاجر الرزيقات بحري',
+  'وحدة طب أسرة ابودغار': 'وحدة طب أسرة أبو دغار',
+  'مركز طب أسرة الشهيد محمد بغدادي': 'مركز طب أسرة الشهيد د. محمد بغدادي',
+  'وحدة طب اسرة جزيرة ارمنت': 'وحدة طب أسرة جزيرة أرمنت الحيط',
+  'وحدة طب أسرة حى القريه': 'وحدة طب أسرة القرية'
+};
+
+// الحفاظ على التوافق العكسي مع HOSPITAL_TARGETS
+var HOSPITAL_TARGETS = FACILITY_TARGETS;
+
+function normalizeArabicFacilityName(name) {
+  return String(name || '')
+    .trim()
+    .replace(/[إأآا]/g, 'ا')
+    .replace(/ى/g, 'ي')
+    .replace(/ة/g, 'ه')
+    .replace(/ّ/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+function getFacilityTarget(providerName, category) {
+  if (!providerName) return null;
+  var raw = String(providerName).trim();
+  var canonical = FACILITY_TARGET_ALIASES[raw] || raw;
+  var entry = FACILITY_TARGETS[canonical];
+
+  if (!entry) {
+    var normTarget = normalizeArabicFacilityName(canonical);
+    var keys = Object.keys(FACILITY_TARGETS);
+    for (var i = 0; i < keys.length; i++) {
+      if (normalizeArabicFacilityName(keys[i]) === normTarget) {
+        entry = FACILITY_TARGETS[keys[i]];
+        break;
+      }
+    }
+  }
+  if (!entry) return null;
+
+  var sample = entry.sample;
+  var freq = entry.total_monthly;
+  if (category && entry.breakdown && entry.breakdown[category] !== undefined) {
+    sample = entry.breakdown[category];
+    if (entry.freq_breakdown && entry.freq_breakdown[category] !== undefined) {
+      freq = entry.freq_breakdown[category];
+    }
+  }
+  return {
+    entry: entry,
+    total_monthly: freq,
+    sample: sample,
+    daily_avg: entry.breakdown && category && entry.breakdown[category] !== undefined
+      ? Math.round((sample / 10) * 10) / 10
+      : entry.daily_avg
+  };
+}
+
+if (typeof window !== 'undefined') {
+  window.FACILITY_TARGETS = FACILITY_TARGETS;
+  window.HOSPITAL_TARGETS = HOSPITAL_TARGETS;
+  window.getFacilityTarget = getFacilityTarget;
+}

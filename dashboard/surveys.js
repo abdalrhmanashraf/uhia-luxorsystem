@@ -14,6 +14,7 @@ var ACTIVE_NOTES_DATA = [];
 
 var FAC_RANK_FILTER = 'all';
 var HEATMAP_FILTER = 'all';
+var TARGETS_FILTER = 'all';
 var SURVEY_CACHE_PREFIX = 'uhia_survey_v6_cache_';
 var SURVEY_CACHE_TTL_MS = 10 * 60 * 1000;
 
@@ -988,45 +989,143 @@ function renderRecentSurveys(s) {
   }).join('');
 }
 
-// ── Targets Progress Table (10%) ──
+// ── Targets Progress Table (الـ 60 منشأة: 6 مستشفيات + 54 وحدة) ──
+function setTargetsFilter(filter, btn) {
+  TARGETS_FILTER = filter;
+  if (btn && btn.parentElement) {
+    btn.parentElement.querySelectorAll('.filter-pill').forEach(function(b) { b.classList.remove('active'); });
+    btn.classList.add('active');
+  }
+  renderTargetsTable(LAST_SURVEY_DATA, LAST_COMPARE_DATA);
+}
+
+function buildFullTargetsRows(s, cmp) {
+  var targetsMap = window.FACILITY_TARGETS || window.HOSPITAL_TARGETS || {};
+  var actualByCanonical = {};
+  var normFn = typeof window.normalizeArabicFacilityName === 'function'
+    ? window.normalizeArabicFacilityName
+    : function(x) { return String(x || '').trim(); };
+
+  // بناء خريطة البحث التطبيعي للـ 60 منشأة
+  var normToCanonical = {};
+  Object.keys(targetsMap).forEach(function(k) { normToCanonical[normFn(k)] = k; });
+
+  (s && s.facilityRanking ? s.facilityRanking : []).forEach(function(f) {
+    var canon = (window.FACILITY_TARGET_ALIASES && window.FACILITY_TARGET_ALIASES[f.label]) || normToCanonical[normFn(f.label)] || f.label;
+    if (!actualByCanonical[canon]) actualByCanonical[canon] = { count: 0, satW: 0, cat: f.cat || '' };
+    actualByCanonical[canon].count += (f.count || 0);
+    actualByCanonical[canon].satW += (f.satisfaction || 0) * (f.count || 0);
+  });
+
+  var rows = Object.keys(targetsMap).map(function(name) {
+    var t = targetsMap[name];
+    var act = actualByCanonical[name] || { count: 0, satW: 0 };
+    var done = act.count || 0;
+    var target = t.sample || 0;
+    var remaining = Math.max(0, target - done);
+    var pct = target > 0 ? Math.min(999, Math.round((done / target) * 100)) : 0;
+    var sat = done > 0 ? Math.round(act.satW / done) : null;
+
+    var cmpDiff = null;
+    if (cmp && cmp.facilityMap && cmp.facilityMap[name] && sat !== null) {
+      cmpDiff = sat - cmp.facilityMap[name].satisfaction;
+    }
+
+    var brkNote = '';
+    if (t.type === 'hospital' && t.breakdown) {
+      brkNote = 'عيادات: ' + (t.breakdown['المستشفيات - العيادات الخارجية'] || 0).toLocaleString('en-US') +
+        ' • طوارئ: ' + (t.breakdown['المستشفيات - أقسام الطوارئ'] || 0).toLocaleString('en-US') +
+        ' • داخلي: ' + (t.breakdown['المستشفيات - الأقسام الداخلية'] || 0).toLocaleString('en-US');
+    }
+
+    return {
+      name: name,
+      type: t.type || 'unit',
+      location: t.location || '—',
+      team: t.team ? ('فريق ' + t.team) : (t.type === 'hospital' ? 'فرق المستشفيات' : '—'),
+      freq: t.total_monthly || 0,
+      target: target,
+      daily: t.daily_avg || 0,
+      done: done,
+      remaining: remaining,
+      pct: pct,
+      sat: sat,
+      cmpDiff: cmpDiff,
+      brkNote: brkNote
+    };
+  });
+
+  // ترتيب: المستشفيات أولاً ثم الوحدات، حسب نسبة التحقيق تنازلياً ثم المستهدف
+  rows.sort(function(a, b) {
+    if (a.type !== b.type) return a.type === 'hospital' ? -1 : 1;
+    if (b.done !== a.done) return b.done - a.done;
+    return b.target - a.target;
+  });
+  return rows;
+}
+
 function renderTargetsTable(s, cmp) {
   var tb = document.getElementById('targetsProgressBody');
   var badge = document.getElementById('targetsPeriodBadge');
-  if (badge) badge.textContent = (s.period && s.period.name) || CURRENT_PERIOD_CODE;
+  if (badge) badge.textContent = (s && s.period && s.period.name) || CURRENT_PERIOD_CODE;
   if (!tb) return;
 
-  var list = s.facilityRanking || [];
-  if (!list.length) {
-    tb.innerHTML = '<tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px;">لا توجد بيانات في هذه الفترة</td></tr>';
+  var allRows = buildFullTargetsRows(s, cmp);
+  var searchEl = document.getElementById('targetsSearchInput');
+  var q = searchEl ? searchEl.value.trim().toLowerCase() : '';
+
+  var filtered = allRows.filter(function(r) {
+    if (TARGETS_FILTER === 'hospital' && r.type !== 'hospital') return false;
+    if (TARGETS_FILTER === 'unit' && r.type !== 'unit') return false;
+    if (TARGETS_FILTER === 'behind' && r.pct >= 50) return false;
+    if (TARGETS_FILTER === 'zero' && r.done > 0) return false;
+    if (q) {
+      var hay = (r.name + ' ' + r.location + ' ' + r.team).toLowerCase();
+      if (hay.indexOf(q) === -1) return false;
+    }
+    return true;
+  });
+
+  // تحديث بطاقات KPI للمستهدفات
+  var sumGoal = filtered.reduce(function(a, r) { return a + r.target; }, 0);
+  var sumDone = filtered.reduce(function(a, r) { return a + r.done; }, 0);
+  var overallPct = sumGoal > 0 ? Math.round((sumDone / sumGoal) * 100) : 0;
+  var zeroCnt = filtered.filter(function(r) { return r.done === 0; }).length;
+  var setT = function(id, v) { var el = document.getElementById(id); if (el) el.innerText = v; };
+  setT('tgtKpiGoal', sumGoal.toLocaleString('en-US'));
+  setT('tgtKpiDone', sumDone.toLocaleString('en-US'));
+  setT('tgtKpiPct', overallPct + '%');
+  setT('tgtKpiZero', zeroCnt + ' / ' + filtered.length);
+
+  if (!filtered.length) {
+    tb.innerHTML = '<tr><td colspan="10" style="text-align:center;color:#94a3b8;padding:24px;">لا توجد منشآت مطابقة للفلتر المحدد</td></tr>';
     return;
   }
 
-  var targetsMap = window.HOSPITAL_TARGETS || {};
-  tb.innerHTML = list.map(function(f) {
-    var tInfo = targetsMap[f.label];
-    var targetVal = tInfo ? tInfo.sample : null;
-    var pct = (targetVal && targetVal > 0) ? Math.min(999, Math.round((f.count / targetVal) * 100)) : null;
-    var pctBarW = pct !== null ? Math.min(100, pct) : 0;
-    var barCol = pct === null ? '#64748b' : pct >= 80 ? '#10b981' : pct >= 40 ? '#f59e0b' : '#ef4444';
-    var satCol = f.satisfaction >= 70 ? '#34d399' : f.satisfaction >= 50 ? '#fbbf24' : '#f87171';
-
-    var cmpCell = '<span style="color:#64748b;">—</span>';
-    if (cmp && cmp.facilityMap && cmp.facilityMap[f.label]) {
-      var prevSat = cmp.facilityMap[f.label].satisfaction;
-      var diff = f.satisfaction - prevSat;
-      if (diff > 0) cmpCell = '<span style="color:#34d399;font-weight:800;">▲ +' + diff + '%</span>';
-      else if (diff < 0) cmpCell = '<span style="color:#f87171;font-weight:800;">▼ ' + diff + '%</span>';
-      else cmpCell = '<span style="color:#94a3b8;">● 0%</span>';
+  tb.innerHTML = filtered.map(function(r) {
+    var pctBarW = Math.min(100, r.pct);
+    var barCol = r.pct >= 80 ? '#10b981' : r.pct >= 40 ? '#f59e0b' : r.done > 0 ? '#ef4444' : '#64748b';
+    var satHtml = r.sat === null
+      ? '<span style="color:#64748b;">—</span>'
+      : '<strong style="color:' + (r.sat >= 70 ? '#34d399' : r.sat >= 50 ? '#fbbf24' : '#f87171') + ';">' + r.sat + '%</strong>';
+    var cmpHtml = '<span style="color:#64748b;">—</span>';
+    if (r.cmpDiff !== null) {
+      if (r.cmpDiff > 0) cmpHtml = '<span style="color:#34d399;font-weight:800;">▲ +' + r.cmpDiff + '%</span>';
+      else if (r.cmpDiff < 0) cmpHtml = '<span style="color:#f87171;font-weight:800;">▼ ' + r.cmpDiff + '%</span>';
+      else cmpHtml = '<span style="color:#94a3b8;">● 0%</span>';
     }
-
+    var typeTag = r.type === 'hospital' ? '🏥 مستشفى' : '🩺 وحدة/مركز';
     return '<tr>' +
-      '<td><strong>' + f.label + '</strong></td>' +
-      '<td style="color:#cbd5e1;font-size:0.84rem;">' + (f.cat || '—') + '</td>' +
-      '<td><strong>' + f.count.toLocaleString('en-US') + '</strong></td>' +
-      '<td>' + (targetVal ? targetVal.toLocaleString('en-US') : '<span style="color:#64748b;">غير محدد</span>') + '</td>' +
-      '<td>' + (pct !== null ? '<span class="progress-inline-bar"><span class="progress-inline-fill" style="width:' + pctBarW + '%;background:' + barCol + ';"></span></span><strong style="color:' + barCol + ';">' + pct + '%</strong>' : '—') + '</td>' +
-      '<td><strong style="color:' + satCol + ';">' + f.satisfaction + '%</strong></td>' +
-      '<td>' + cmpCell + '</td>' +
+      '<td><strong>' + r.name + '</strong>' + (r.brkNote ? '<div style="font-size:0.72rem;color:#94a3b8;margin-top:3px;">' + r.brkNote + '</div>' : '') + '</td>' +
+      '<td style="font-size:0.82rem;color:#cbd5e1;">' + typeTag + '<div style="font-size:0.74rem;color:#94a3b8;">' + r.location + '</div></td>' +
+      '<td style="font-size:0.82rem;color:#93c5fd;">' + r.team + '</td>' +
+      '<td>' + r.freq.toLocaleString('en-US') + '</td>' +
+      '<td><strong>' + r.target.toLocaleString('en-US') + '</strong><div style="font-size:0.7rem;color:#64748b;">يومي: ' + r.daily + '</div></td>' +
+      '<td><strong style="color:#6ee7b7;">' + r.done.toLocaleString('en-US') + '</strong></td>' +
+      '<td style="color:' + (r.remaining === 0 ? '#34d399' : '#fca5a5') + ';">' + r.remaining.toLocaleString('en-US') + '</td>' +
+      '<td><span class="progress-inline-bar"><span class="progress-inline-fill" style="width:' + pctBarW + '%;background:' + barCol + ';"></span></span><strong style="color:' + barCol + ';">' + r.pct + '%</strong></td>' +
+      '<td>' + satHtml + '</td>' +
+      '<td>' + cmpHtml + '</td>' +
       '</tr>';
   }).join('');
 }
@@ -1387,17 +1486,28 @@ function exportSurveyReportCSV() {
 function exportTargetsCSV() {
   if (!LAST_SURVEY_DATA) return;
   var s = LAST_SURVEY_DATA;
-  var targetsMap = window.HOSPITAL_TARGETS || {};
+  var full = buildFullTargetsRows(s, LAST_COMPARE_DATA);
   var rows = [
-    ['تقرير متابعة تحقيق المستهدف (10%) — ' + ((s.period && s.period.name) || CURRENT_PERIOD_CODE)],
-    ['المنشأة', 'التصنيف', 'المُنجز بالفترة', 'المستهدف (10%)', 'نسبة التحقيق %', 'نسبة الرضا %']
+    ['تقرير متابعة تحقيق المستهدف (10%) للـ 60 منشأة — ' + ((s.period && s.period.name) || CURRENT_PERIOD_CODE)],
+    ['المنشأة', 'النوع', 'المركز', 'الفريق', 'التردد', 'المستهدف (10%)', 'المتوسط اليومي', 'المُنجز بالفترة', 'المتبقي', 'نسبة التحقيق %', 'نسبة الرضا %', 'تفصيل الأقسام']
   ];
-  (s.facilityRanking || []).forEach(function(f) {
-    var t = targetsMap[f.label] ? targetsMap[f.label].sample : '';
-    var pct = t ? Math.round((f.count / t) * 100) + '%' : '—';
-    rows.push([f.label, f.cat, f.count, t || 'غير محدد', pct, f.satisfaction + '%']);
+  full.forEach(function(r) {
+    rows.push([
+      r.name,
+      r.type === 'hospital' ? 'مستشفى' : 'وحدة/مركز رعاية أولية',
+      r.location,
+      r.team,
+      r.freq,
+      r.target,
+      r.daily,
+      r.done,
+      r.remaining,
+      r.pct + '%',
+      r.sat !== null ? r.sat + '%' : '—',
+      r.brkNote || ''
+    ]);
   });
-  downloadCSV('UHIA_Targets_' + CURRENT_PERIOD_CODE + '_' + getTodayStamp() + '.csv', rows);
+  downloadCSV('UHIA_Targets_60Facilities_' + CURRENT_PERIOD_CODE + '_' + getTodayStamp() + '.csv', rows);
 }
 
 function exportTeamsCSV() {
