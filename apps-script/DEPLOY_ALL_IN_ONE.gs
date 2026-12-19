@@ -119,7 +119,7 @@ function getPeriodsList() {
       periodCode: CONFIG.SHEETS.DEFAULT_SURVEY_SHEET,
       periodName: 'الربع الجديد 2026/2027 (ديسمبر - مارس)',
       sheetName:  CONFIG.SHEETS.DEFAULT_SURVEY_SHEET,
-      startDate:  '2026-12-15',
+      startDate:  '2026-12-01',
       endDate:    '2027-03-15',
       status:     'نشطة',
       isDefault:  true,
@@ -268,7 +268,7 @@ function syncTransitionRowsFromLegacy() {
 
   var legacyVals = legacy.getDataRange().getValues();
   var toAppend = [];
-  var cutoff = new Date(2026, 11, 15).getTime();
+  var cutoff = new Date(2026, 11, 1).getTime();
   for (var r = 1; r < legacyVals.length; r++) {
     var row = legacyVals[r];
     var sid = String(row[0] || '').trim();
@@ -694,6 +694,12 @@ function analyzeRawRows_(rows, headers, periodMeta) {
 
     var team = String(r[2] || 'غير محدد').trim();
     var emp  = String(r[3] || '1').trim();
+    // ضم فريق هاني بالكامل كموظف تابع لفريق عبد الرحمن
+    if (team === 'هاني') {
+      team = 'عبد الرحمن';
+      if (/^\d+$/.test(emp)) emp = 'هاني (' + emp + ')';
+      else if (!emp) emp = 'هاني';
+    }
     var sec  = String(r[4] || 'حكومي').trim();
     var cat  = String(r[5] || 'أخرى').trim();
     var loc  = String(r[8] || 'غير محدد').trim();

@@ -218,6 +218,12 @@ function analyzeRawRows_(rows, headers, periodMeta) {
 
     var team = String(r[2] || 'غير محدد').trim();
     var emp  = String(r[3] || '1').trim();
+    // ضم فريق هاني بالكامل كموظف تابع لفريق عبد الرحمن
+    if (team === 'هاني') {
+      team = 'عبد الرحمن';
+      if (/^\d+$/.test(emp)) emp = 'هاني (' + emp + ')';
+      else if (!emp) emp = 'هاني';
+    }
     var sec  = String(r[4] || 'حكومي').trim();
     var cat  = String(r[5] || 'أخرى').trim();
     var loc  = String(r[8] || 'غير محدد').trim();
