@@ -401,6 +401,12 @@ function loadFacilityTargetAndCount() {
   var totalMonthly = resolved ? resolved.total_monthly : null;
 
   if (resolved && targetSample !== null) {
+    var freqLblEl = cardTotal.querySelector('.stat-label');
+    if (freqLblEl) {
+      freqLblEl.textContent = (resolved.entry && resolved.entry.type === 'hospital')
+        ? 'التردد الفعلي للقسم'
+        : 'متوسط التردد الشهري';
+    }
     document.getElementById('statTotal').textContent = Number(totalMonthly || 0).toLocaleString('en-US');
     document.getElementById('statSample').textContent = Number(targetSample).toLocaleString('en-US');
     cardTotal.style.display = 'flex';

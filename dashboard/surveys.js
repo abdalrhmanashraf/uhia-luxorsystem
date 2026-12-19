@@ -80,110 +80,18 @@ function getGrad(ctx, c1, c2) {
 function destroyChart(k) { if (charts[k]) { charts[k].destroy(); charts[k] = null; } }
 
 // ──────────────────────────────────────────────
-// Init & Auth Guard
+// Init (مباشر بدون شاشة دخول)
 // ──────────────────────────────────────────────
 window.addEventListener('load', function() {
   Chart.defaults.color = '#94a3b8';
   Chart.defaults.font.family = "'Cairo', sans-serif";
   Chart.defaults.font.size = 12;
 
-  try {
-    var saved = localStorage.getItem('uhia_user');
-    if (saved) {
-      var user = JSON.parse(saved);
-      if (user && user.role === 'admin') {
-        enterSurveysDashboard(user);
-        return;
-      }
-    }
-  } catch (e) {}
-
-  var loginEl = document.getElementById('loginScreen');
-  if (loginEl) loginEl.style.display = 'flex';
-  var loader = document.getElementById('fullLoading');
-  if (loader) loader.style.display = 'none';
-});
-
-function doSurveysLogin() {
-  var userInput = (document.getElementById('loginUserInput').value || '').trim().toLowerCase();
-  var pwdInput  = (document.getElementById('loginPwdInput').value || '').trim();
-  var errEl     = document.getElementById('loginErrorMsg');
-  var btn       = document.getElementById('loginSubmitBtn');
-
-  if (!userInput || !pwdInput) {
-    errEl.textContent = '⚠️ الرجاء إدخال اسم المستخدم وكلمة المرور';
-    return;
-  }
-
-  // 1. التحقق من الحسابات القيادية المعتمدة
-  if (STATIC_ADMIN_USERS[userInput] && STATIC_ADMIN_USERS[userInput].password === pwdInput) {
-    var u = {
-      name: STATIC_ADMIN_USERS[userInput].name,
-      phone: STATIC_ADMIN_USERS[userInput].phone,
-      role: 'admin'
-    };
-    try { localStorage.setItem('uhia_user', JSON.stringify(u)); } catch (e) {}
-    errEl.textContent = '';
-    enterSurveysDashboard(u);
-    return;
-  }
-
-  // 2. التحقق الديناميكي من شيت Employees عبر الـ API
-  if (!API_URL) {
-    errEl.textContent = '❌ بيانات الدخول غير صحيحة';
-    return;
-  }
-  errEl.textContent = '';
-  btn.disabled = true;
-  btn.textContent = '⏳ جارٍ التحقق...';
-
-  fetch(API_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-    body: JSON.stringify({ action: 'login', phone: userInput, password: pwdInput })
-  })
-  .then(function(r) { return r.json(); })
-  .then(function(res) {
-    if (res && res.success && res.user && res.user.role === 'admin') {
-      try { localStorage.setItem('uhia_user', JSON.stringify(res.user)); } catch (e) {}
-      enterSurveysDashboard(res.user);
-    } else {
-      errEl.textContent = (res && res.message) || '❌ اسم المستخدم أو كلمة المرور غير صحيحة';
-    }
-  })
-  .catch(function() {
-    errEl.textContent = '❌ بيانات الدخول غير صحيحة أو تعذر الاتصال بالخادم';
-  })
-  .finally(function() {
-    btn.disabled = false;
-    btn.textContent = '🔐 تسجيل الدخول';
-  });
-}
-
-function enterSurveysDashboard(user) {
-  var loginEl = document.getElementById('loginScreen');
-  var wrapEl  = document.getElementById('dashWrap');
-  if (loginEl) loginEl.style.display = 'none';
-  if (wrapEl) wrapEl.style.display = 'block';
-
-  var chip = document.getElementById('loggedUserChip');
-  if (chip && user) chip.textContent = '👤 ' + (user.name || user.phone || 'الإدارة');
-
   updateClock();
   setInterval(updateClock, 1000);
   populateDashPeriodDropdowns(PERIODS_LIST);
   loadData(false);
-}
-
-function doSurveysLogout() {
-  try { localStorage.removeItem('uhia_user'); } catch (e) {}
-  var wrapEl = document.getElementById('dashWrap');
-  var loginEl = document.getElementById('loginScreen');
-  if (wrapEl) wrapEl.style.display = 'none';
-  if (loginEl) loginEl.style.display = 'flex';
-  var pwd = document.getElementById('loginPwdInput');
-  if (pwd) pwd.value = '';
-}
+});
 
 function updateClock() {
   var n = new Date();
@@ -1044,6 +952,7 @@ function buildFullTargetsRows(s, cmp) {
       location: t.location || '—',
       team: t.team ? ('فريق ' + t.team) : (t.type === 'hospital' ? 'فرق المستشفيات' : '—'),
       freq: t.total_monthly || 0,
+      quarterTotal: t.quarter_total || null,
       target: target,
       daily: t.daily_avg || 0,
       done: done,
@@ -1115,11 +1024,14 @@ function renderTargetsTable(s, cmp) {
       else cmpHtml = '<span style="color:#94a3b8;">● 0%</span>';
     }
     var typeTag = r.type === 'hospital' ? '🏥 مستشفى' : '🩺 وحدة/مركز';
+    var freqSub = r.type === 'hospital'
+      ? '<div style="font-size:0.7rem;color:#94a3b8;">تردد الفترة (10 أيام)</div>'
+      : '<div style="font-size:0.7rem;color:#94a3b8;">متوسط شهري' + (r.quarterTotal ? ' (ربع: ' + r.quarterTotal.toLocaleString('en-US') + ')' : '') + '</div>';
     return '<tr>' +
       '<td><strong>' + r.name + '</strong>' + (r.brkNote ? '<div style="font-size:0.72rem;color:#94a3b8;margin-top:3px;">' + r.brkNote + '</div>' : '') + '</td>' +
       '<td style="font-size:0.82rem;color:#cbd5e1;">' + typeTag + '<div style="font-size:0.74rem;color:#94a3b8;">' + r.location + '</div></td>' +
       '<td style="font-size:0.82rem;color:#93c5fd;">' + r.team + '</td>' +
-      '<td>' + r.freq.toLocaleString('en-US') + '</td>' +
+      '<td><strong>' + r.freq.toLocaleString('en-US') + '</strong>' + freqSub + '</td>' +
       '<td><strong>' + r.target.toLocaleString('en-US') + '</strong><div style="font-size:0.7rem;color:#64748b;">يومي: ' + r.daily + '</div></td>' +
       '<td><strong style="color:#6ee7b7;">' + r.done.toLocaleString('en-US') + '</strong></td>' +
       '<td style="color:' + (r.remaining === 0 ? '#34d399' : '#fca5a5') + ';">' + r.remaining.toLocaleString('en-US') + '</td>' +

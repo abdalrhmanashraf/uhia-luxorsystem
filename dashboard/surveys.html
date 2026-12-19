@@ -17,29 +17,7 @@
 <!-- Particle Canvas -->
 <canvas id="particleCanvas"></canvas>
 
-<!-- ══ Login Screen (محمية بنفس حسابات الإدارة العليا) ══ -->
-<div class="surveys-login-screen" id="loginScreen">
-  <div class="surveys-login-card">
-    <div class="login-logo-wrap">
-      <img src="../uhia.png" alt="UHIA" onerror="this.style.display='none'">
-    </div>
-    <h1>لوحة مؤشرات الاستبيانات — فرع الأقصر</h1>
-    <p class="login-sub">نظام إدارة وتحليل استبيانات رضا المنتفعين (الإصدار 6.0 — نظام الكورترات)</p>
-    <div class="login-field">
-      <label for="loginUserInput">اسم المستخدم أو رقم الهاتف</label>
-      <input type="text" id="loginUserInput" dir="ltr" autocomplete="username" placeholder="ceo / rehab / admin">
-    </div>
-    <div class="login-field">
-      <label for="loginPwdInput">كلمة المرور</label>
-      <input type="password" id="loginPwdInput" dir="ltr" autocomplete="current-password" placeholder="••••••" onkeydown="if(event.key==='Enter')doSurveysLogin()">
-    </div>
-    <div id="loginErrorMsg" class="login-error-msg" role="alert"></div>
-    <button type="button" id="loginSubmitBtn" class="login-submit-btn" onclick="doSurveysLogin()">🔐 تسجيل الدخول</button>
-    <div class="login-foot-note">الهيئة العامة للتأمين الصحي الشامل — فرع الأقصر</div>
-  </div>
-</div>
-
-<div class="dash-wrap" id="dashWrap" style="display:none;">
+<div class="dash-wrap" id="dashWrap">
 
   <!-- ══ Top Navbar ══ -->
   <nav class="top-navbar">
@@ -51,12 +29,10 @@
       <a href="#" onclick="switchSection('notes',this)">📝 ملاحظات ومقترحات المنشآت</a>
     </div>
     <div class="nav-right-tools">
-      <div class="user-chip" id="loggedUserChip">👤 الإدارة</div>
       <div class="time-widget">
         <h3 id="clockTime">--:--:--</h3>
         <p id="clockDate">--/--/----</p>
       </div>
-      <button type="button" class="btn-logout-mini" onclick="doSurveysLogout()" title="تسجيل الخروج">🚪 خروج</button>
     </div>
   </nav>
 
@@ -447,7 +423,7 @@
                 <th>المنشأة</th>
                 <th>النوع / المركز</th>
                 <th>الفريق</th>
-                <th>التردد</th>
+                <th>متوسط التردد / تردد الفترة</th>
                 <th>المستهدف (10%)</th>
                 <th>المُنجز</th>
                 <th>المتبقي</th>
@@ -655,6 +631,6 @@
   <p>جارٍ تحميل بيانات الأداء...</p>
 </div>
 
-<script src="surveys.js?v=61"></script>
+<script src="surveys.js?v=62"></script>
 </body>
 </html>
