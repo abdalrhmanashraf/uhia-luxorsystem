@@ -16,7 +16,7 @@ var CONFIG = {
   SHEETS: {
     PERIODS_CONFIG:       'Periods_Config',
     ARCHIVE_KPI:          'Periods_Archive_KPI',
-    DEFAULT_SURVEY_SHEET: 'الربع_الجديد_2026_2027',
+    DEFAULT_SURVEY_SHEET: 'Q4_2026',
     LEGACY_SURVEYS:       'Surveys_V3',
     EMPLOYEES:            'Employees',
     COMPLAINTS:           'Complaints',
@@ -102,7 +102,6 @@ function buildJsonResponse_(data) {
 }
 
 
-
 // ═══════════════════════════════════════════════════════════════
 // PeriodsManager.gs — إدارة الكورترات والفترات (Periods_Config)
 // UHIA Luxor System v6.0
@@ -117,13 +116,13 @@ function getPeriodsList() {
   if (!sh) {
     return [{
       periodCode: CONFIG.SHEETS.DEFAULT_SURVEY_SHEET,
-      periodName: 'الربع الجديد 2026/2027 (ديسمبر - مارس)',
+      periodName: 'الربع الرابع 2026 (أكتوبر - نوفمبر - ديسمبر)',
       sheetName:  CONFIG.SHEETS.DEFAULT_SURVEY_SHEET,
-      startDate:  '2026-12-01',
-      endDate:    '2027-03-15',
+      startDate:  '2026-10-01',
+      endDate:    '2026-12-31',
       status:     'نشطة',
       isDefault:  true,
-      notes:      'الفترة النشطة الافتراضية'
+      notes:      'الفترة النشطة الحالية — الربع الرابع 2026'
     }];
   }
 
@@ -268,7 +267,7 @@ function syncTransitionRowsFromLegacy() {
 
   var legacyVals = legacy.getDataRange().getValues();
   var toAppend = [];
-  var cutoff = new Date(2026, 11, 1).getTime();
+  var cutoff = new Date(2026, 9, 1).getTime();
   for (var r = 1; r < legacyVals.length; r++) {
     var row = legacyVals[r];
     var sid = String(row[0] || '').trim();
@@ -294,7 +293,6 @@ function syncTransitionRowsFromLegacy() {
   Logger.log('Synced ' + toAppend.length + ' transition rows to ' + CONFIG.SHEETS.DEFAULT_SURVEY_SHEET);
   return { success: true, syncedCount: toAppend.length };
 }
-
 
 
 // ═══════════════════════════════════════════════════════════════
@@ -471,7 +469,6 @@ function clearActivePeriodCache_(periodCode) {
     c.remove('dash_v6_ALL');
   } catch (e) {}
 }
-
 
 
 // ═══════════════════════════════════════════════════════════════
@@ -1107,7 +1104,6 @@ function handleEmployeeLogin(phone, password) {
 }
 
 
-
 // ═══════════════════════════════════════════════════════════════
 // Code.gs — الراوتر الرئيسي (نقطة الدخول الوحيدة)
 // UHIA Luxor System v6.0 (نظام الكورترات)
@@ -1221,5 +1217,4 @@ function initializeQuartersSystem() {
   Logger.log('Initialization complete. Transition sync: ' + JSON.stringify(syncRes));
   return { success: true, periods: periods.length, sync: syncRes };
 }
-
 

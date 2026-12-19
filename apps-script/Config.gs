@@ -10,7 +10,7 @@ var CONFIG = {
   SHEETS: {
     PERIODS_CONFIG:       'Periods_Config',
     ARCHIVE_KPI:          'Periods_Archive_KPI',
-    DEFAULT_SURVEY_SHEET: 'الربع_الجديد_2026_2027',
+    DEFAULT_SURVEY_SHEET: 'Q4_2026',
     LEGACY_SURVEYS:       'Surveys_V3',
     EMPLOYEES:            'Employees',
     COMPLAINTS:           'Complaints',

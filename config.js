@@ -9,32 +9,22 @@ var SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwZjsfU5I7Af09JprN7pOm
 var BRANCH_NAME = 'فرع الأقصر';
 var SYSTEM_VERSION = '6.0.0';
 
-// إعدادات الفترات الافتراضية (تُحدَّث تلقائياً من ورقة Periods_Config في الشيت)
-var DEFAULT_PERIOD_CODE = 'الربع_الجديد_2026_2027';
+// إعدادات الفترات الافتراضية (الربع الرابع 2026 نشط: أكتوبر - نوفمبر - ديسمبر)
+var DEFAULT_PERIOD_CODE = 'Q4_2026';
 var DEFAULT_PERIODS = [
   {
-    periodCode: 'الربع_الجديد_2026_2027',
-    periodName: 'الربع الجديد 2026/2027 (ديسمبر - مارس)',
-    sheetName:  'الربع_الجديد_2026_2027',
-    startDate:  '2026-12-01',
-    endDate:    '2027-03-15',
+    periodCode: 'Q4_2026',
+    periodName: 'الربع الرابع 2026 (أكتوبر - نوفمبر - ديسمبر)',
+    sheetName:  'Q4_2026',
+    startDate:  '2026-10-01',
+    endDate:    '2026-12-31',
     status:     'نشطة',
     isClosed:   false,
     isDefault:  true
   },
   {
-    periodCode: 'Q4_2026',
-    periodName: 'الربع الرابع 2026 (أكتوبر - نوفمبر)',
-    sheetName:  'Q4_2026',
-    startDate:  '2026-10-01',
-    endDate:    '2026-11-30',
-    status:     'مغلقة',
-    isClosed:   true,
-    isDefault:  false
-  },
-  {
     periodCode: 'Q3_2026',
-    periodName: 'الربع الثالث 2026 (يوليو - سبتمبر)',
+    periodName: 'الربع الثالث 2026 (يوليو - أغسطس - سبتمبر)',
     sheetName:  'Q3_2026',
     startDate:  '2026-07-01',
     endDate:    '2026-09-30',
@@ -44,7 +34,6 @@ var DEFAULT_PERIODS = [
   }
 ];
 
-// إتاحة الإعدادات عالمياً
 window.SCRIPT_URL = SCRIPT_URL;
 window.BRANCH_NAME = BRANCH_NAME;
 window.SYSTEM_VERSION = SYSTEM_VERSION;

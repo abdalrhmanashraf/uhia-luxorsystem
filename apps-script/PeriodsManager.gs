@@ -12,13 +12,13 @@ function getPeriodsList() {
   if (!sh) {
     return [{
       periodCode: CONFIG.SHEETS.DEFAULT_SURVEY_SHEET,
-      periodName: 'الربع الجديد 2026/2027 (ديسمبر - مارس)',
+      periodName: 'الربع الرابع 2026 (أكتوبر - نوفمبر - ديسمبر)',
       sheetName:  CONFIG.SHEETS.DEFAULT_SURVEY_SHEET,
-      startDate:  '2026-12-01',
-      endDate:    '2027-03-15',
+      startDate:  '2026-10-01',
+      endDate:    '2026-12-31',
       status:     'نشطة',
       isDefault:  true,
-      notes:      'الفترة النشطة الافتراضية'
+      notes:      'الفترة النشطة الحالية — الربع الرابع 2026'
     }];
   }
 
@@ -163,7 +163,7 @@ function syncTransitionRowsFromLegacy() {
 
   var legacyVals = legacy.getDataRange().getValues();
   var toAppend = [];
-  var cutoff = new Date(2026, 11, 1).getTime();
+  var cutoff = new Date(2026, 9, 1).getTime();
   for (var r = 1; r < legacyVals.length; r++) {
     var row = legacyVals[r];
     var sid = String(row[0] || '').trim();

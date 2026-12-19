@@ -8,8 +8,8 @@ var OFFLINE_QUEUE_KEY = 'uhia_offline_queue_v6';
 
 var APP = {
   step: 1,
-  periodCode: window.DEFAULT_PERIOD_CODE || 'الربع_الجديد_2026_2027',
-  periodName: 'الربع الجديد 2026/2027 (ديسمبر - مارس)',
+  periodCode: window.DEFAULT_PERIOD_CODE || 'Q4_2026',
+  periodName: 'الربع الرابع 2026 (أكتوبر - نوفمبر - ديسمبر)',
   periods: Array.isArray(window.DEFAULT_PERIODS) ? window.DEFAULT_PERIODS.slice() : [],
   teamName: '',
   employeeNumber: '',

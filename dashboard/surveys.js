@@ -8,7 +8,7 @@ var charts  = {};
 var LAST_SURVEY_DATA = null;
 var LAST_COMPARE_DATA = null;
 var PERIODS_LIST = Array.isArray(window.DEFAULT_PERIODS) ? window.DEFAULT_PERIODS.slice() : [];
-var CURRENT_PERIOD_CODE = window.DEFAULT_PERIOD_CODE || 'الربع_الجديد_2026_2027';
+var CURRENT_PERIOD_CODE = window.DEFAULT_PERIOD_CODE || 'Q4_2026';
 var COMPARE_PERIOD_CODE = '';
 var ACTIVE_NOTES_DATA = [];
 
@@ -171,7 +171,7 @@ function updatePeriodStatusPill() {
 function onDashPeriodChange() {
   var sel = document.getElementById('periodSelectDash');
   if (!sel) return;
-  CURRENT_PERIOD_CODE = sel.value || 'الربع_الجديد_2026_2027';
+  CURRENT_PERIOD_CODE = sel.value || 'Q4_2026';
   if (COMPARE_PERIOD_CODE === CURRENT_PERIOD_CODE) {
     COMPARE_PERIOD_CODE = '';
     var cmpSel = document.getElementById('comparePeriodSelect');
@@ -248,7 +248,7 @@ function fetchWithTimeout(url, timeoutMs) {
 
 function fetchLocalSnapshot(periodCode) {
   if (periodCode === 'ALL') {
-    var codes = ['Q3_2026', 'Q4_2026', 'الربع_الجديد_2026_2027'];
+    var codes = ['Q3_2026', 'Q4_2026'];
     return Promise.all(codes.map(function(c) {
       return fetch('snapshots/' + encodeURIComponent(c) + '.json').then(function(r) { return r.ok ? r.json() : null; }).catch(function() { return null; });
     })).then(function(arr) {

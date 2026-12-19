@@ -7,10 +7,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-<script src="../config.js?v=64"></script>
-<script src="../data.js?v=65"></script>
+<script src="../config.js?v=66"></script>
+<script src="../data.js?v=66"></script>
 <script src="notes_data.js?v=6"></script>
-<link rel="stylesheet" href="dashboard.css?v=61">
+<link rel="stylesheet" href="dashboard.css?v=66">
 </head>
 <body>
 
@@ -41,8 +41,7 @@
     <div class="quarter-bar-group">
       <label for="periodSelectDash">📅 الفترة (الكوارتر):</label>
       <select id="periodSelectDash" class="quarter-select" onchange="onDashPeriodChange()">
-        <option value="الربع_الجديد_2026_2027">🟢 الربع الجديد 2026/2027 (ديسمبر - مارس) — نشطة</option>
-        <option value="Q4_2026">🔒 الربع الرابع 2026 (أكتوبر - نوفمبر) — مغلقة</option>
+        <option value="Q4_2026">🟢 الربع الرابع 2026 (أكتوبر - نوفمبر - ديسمبر) — نشطة</option>
         <option value="Q3_2026">🔒 الربع الثالث 2026 (يوليو - سبتمبر) — مغلقة</option>
         <option value="ALL">📊 جميع الفترات (تراكمي)</option>
       </select>
@@ -54,7 +53,6 @@
         <option value="">— بدون مقارنة —</option>
         <option value="Q3_2026">الربع الثالث 2026 (Q3)</option>
         <option value="Q4_2026">الربع الرابع 2026 (Q4)</option>
-        <option value="الربع_الجديد_2026_2027">الربع الجديد 2026/2027</option>
       </select>
     </div>
   </div>
@@ -631,6 +629,6 @@
   <p>جارٍ تحميل بيانات الأداء...</p>
 </div>
 
-<script src="surveys.js?v=63"></script>
+<script src="surveys.js?v=64"></script>
 </body>
 </html>

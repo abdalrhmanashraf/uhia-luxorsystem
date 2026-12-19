@@ -637,9 +637,14 @@ body, button, input, select, textarea {
 }
 
 .select-wrap select {
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
+  appearance: none !important;
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  background-image: none !important;
+}
+
+.select-wrap select::-ms-expand {
+  display: none;
 }
 
 .header-meta-row {
