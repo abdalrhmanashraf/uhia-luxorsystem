@@ -11,7 +11,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="styles.css?v=50">
+  <link rel="stylesheet" href="styles.css?v=60">
 </head>
 <body>
 
@@ -29,7 +29,7 @@
       <div class="logo-badge">🏥</div>
       <div class="brand-text">
         <span class="brand-name">هيئة التأمين الصحي الشامل</span>
-        <span class="brand-branch">فرع الأقصر</span>
+        <span class="brand-branch">فرع الأقصر • <span id="activePeriodHeaderLabel">الربع الجديد 2026/2027</span></span>
       </div>
     </div>
     <div class="step-badge" id="stepBadge">1 / 6</div>
@@ -38,8 +38,19 @@
     <div class="progress-fill" id="progressBar"></div>
     <div class="progress-glow" id="progressGlow"></div>
   </div>
-  <p class="step-desc" id="stepLabel">اختيار الفريق</p>
+  <div class="header-meta-row">
+    <p class="step-desc" id="stepLabel">اختيار الفريق</p>
+    <span class="period-pill-live" id="periodStatusBadge">🟢 فترة نشطة</span>
+  </div>
+  <!-- شريط قائمة الانتظار بدون إنترنت -->
+  <div id="offlineQueueBar" class="offline-queue-bar" style="display:none;" role="status">
+    <span id="offlineQueueText">📡 توجد استبيانات محفوظة محلياً بانتظار الإرسال</span>
+    <button type="button" class="offline-sync-btn" id="offlineSyncBtn" onclick="flushOfflineQueue(true)">🔄 إرسال الآن</button>
+  </div>
 </header>
+
+<!-- إشعار Toast عائم -->
+<div id="appToast" class="app-toast" role="alert" aria-live="polite"></div>
 
 <!-- ══ MAIN ══ -->
 <main class="container">
@@ -59,6 +70,28 @@
       </div>
       <span class="field-err" id="err-team"></span>
     </div>
+
+    <!-- اختيار الفترة (اختياري تماماً — الافتراضي هو الفترة النشطة تلقائياً) -->
+    <div class="optional-period-box">
+      <div class="opt-period-head">
+        <span class="opt-period-label">📅 فترة التقييم: <strong id="selectedPeriodDisplay">الربع الجديد 2026/2027 (ديسمبر - مارس)</strong></span>
+        <button type="button" class="opt-period-toggle" id="togglePeriodBtn" onclick="toggleOptionalPeriodSelect()">تغيير الفترة (اختياري)</button>
+      </div>
+      <div class="opt-period-body" id="optionalPeriodWrap" style="display:none;">
+        <div class="select-wrap">
+          <select id="periodSelect" onchange="onPeriodSelectChange()">
+          </select>
+          <span class="select-arrow">▼</span>
+        </div>
+        <small class="opt-period-hint">الفترة النشطة محددة تلقائياً ولا يلزم تغييرها إلا عند الحاجة. الفترات المغلقة محمية ومؤرشفة.</small>
+      </div>
+    </div>
+
+    <div id="savedSessionBanner" class="saved-session-banner" style="display:none;">
+      <span id="savedSessionText"></span>
+      <button type="button" class="btn-quick-continue" onclick="continueSavedSession()">⚡ متابعة مباشرة</button>
+    </div>
+
     <button class="btn-next" onclick="goStep2()">
       <span>التالي</span>
       <span class="btn-arrow">←</span>
@@ -242,7 +275,11 @@
       <div class="confetti" aria-hidden="true">
         <span>🎉</span><span>✨</span><span>🌟</span><span>💫</span><span>🎊</span>
       </div>
-      <button class="btn-next" onclick="resetApp()">🔄 تقييم منتفع جديد</button>
+      <div class="success-actions-stack">
+        <button class="btn-next btn-same-facility" onclick="startSameFacilitySurvey()">⚡ استبيان جديد لنفس المنشأة</button>
+        <button class="btn-next" onclick="resetForNewFacility()">🏥 اختيار منشأة أخرى (نفس الموظف)</button>
+        <button class="btn-back" onclick="resetApp()">👥 تغيير الفريق / الموظف</button>
+      </div>
     </div>
   </div>
 
@@ -275,9 +312,9 @@
   </div>
 </footer>
 
-<script src="config.js?v=61"></script>
-<script src="data.js?v=61"></script>
-<script src="dashboard/notes_data.js?v=5"></script>
-<script src="scripts.js?v=61"></script>
+<script src="config.js?v=62"></script>
+<script src="data.js?v=62"></script>
+<script src="dashboard/notes_data.js?v=6"></script>
+<script src="scripts.js?v=62"></script>
 </body>
 </html>

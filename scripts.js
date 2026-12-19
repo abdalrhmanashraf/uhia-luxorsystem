@@ -1,9 +1,16 @@
 // ================================================================
-// UHIA Luxor System v5.0 — Frontend Logic (Optimized)
+// UHIA Luxor System v6.0 — Frontend Survey Logic
+// دعم الكورترات (اختيار الفترة اختياري) + حفظ الجلسة + Offline Queue
 // ================================================================
+
+var SESSION_KEY = 'uhia_field_session_v6';
+var OFFLINE_QUEUE_KEY = 'uhia_offline_queue_v6';
 
 var APP = {
   step: 1,
+  periodCode: window.DEFAULT_PERIOD_CODE || 'الربع_الجديد_2026_2027',
+  periodName: 'الربع الجديد 2026/2027 (ديسمبر - مارس)',
+  periods: Array.isArray(window.DEFAULT_PERIODS) ? window.DEFAULT_PERIODS.slice() : [],
   teamName: '',
   employeeNumber: '',
   sector: '',
@@ -11,10 +18,9 @@ var APP = {
   providerCode: '',
   providerName: '',
   location: '',
-  surveyAnswers: {}
+  surveyAnswers: {},
+  isSubmitting: false
 };
-
-// SCRIPT_URL يتم تعريفه في ملف config.js
 
 var STEP_PCT   = { '1':16, '2':33, '3':50, '4':66, '5':83, '6':100, 'ok':100 };
 var STEP_LABEL = {
@@ -27,18 +33,175 @@ var STEP_LABEL = {
   'ok': 'تم بنجاح ✅'
 };
 
+var toastTimer = null;
+
 // ─── Init ───
 document.addEventListener('DOMContentLoaded', initApp);
 
 function initApp() {
-  var teamSelect = document.getElementById('teamSelect');
-  TEAMS.forEach(function(team) {
+  try {
+    var teamSelect = document.getElementById('teamSelect');
+    if (teamSelect && Array.isArray(window.TEAMS)) {
+      window.TEAMS.forEach(function(team) {
+        var opt = document.createElement('option');
+        opt.value = team;
+        opt.textContent = team;
+        teamSelect.appendChild(opt);
+      });
+    }
+    renderSectors();
+    populatePeriodsDropdown(APP.periods);
+    fetchPeriodsFromServer();
+    restoreSavedSessionBanner();
+    updateOfflineQueueUI();
+
+    window.addEventListener('online', function() {
+      showToast('🌐 عاد الاتصال بالإنترنت — جارٍ مزامنة الاستبيانات المحفوظة...', 'info');
+      flushOfflineQueue(false);
+    });
+  } catch (e) {
+    console.error('initApp error:', e);
+  }
+}
+
+// ─── Toast Notification ───
+function showToast(msg, type) {
+  var el = document.getElementById('appToast');
+  if (!el) return;
+  el.textContent = msg;
+  el.className = 'app-toast show' + (type === 'error' ? ' is-error' : type === 'warn' ? ' is-warn' : type === 'success' ? ' is-success' : '');
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(function() { el.classList.remove('show'); }, 4500);
+}
+
+// ─── Periods (Optional Selection — Active Period is Default) ───
+function fetchPeriodsFromServer() {
+  if (!window.SCRIPT_URL) return;
+  fetch(window.SCRIPT_URL + '?action=getPeriods')
+    .then(function(r) { return r.ok ? r.json() : null; })
+    .then(function(res) {
+      if (res && res.success && Array.isArray(res.periods) && res.periods.length > 0) {
+        APP.periods = res.periods;
+        populatePeriodsDropdown(res.periods);
+      }
+    })
+    .catch(function() { /* نعتمد على DEFAULT_PERIODS بصمت */ });
+}
+
+function populatePeriodsDropdown(periods) {
+  var sel = document.getElementById('periodSelect');
+  if (!sel || !Array.isArray(periods)) return;
+  sel.innerHTML = '';
+
+  var defaultP = periods.find(function(p) { return p.isDefault && !p.isClosed; })
+    || periods.find(function(p) { return !p.isClosed; })
+    || periods[0];
+
+  if (defaultP) {
+    APP.periodCode = defaultP.periodCode;
+    APP.periodName = defaultP.periodName || defaultP.periodCode;
+  }
+
+  periods.forEach(function(p) {
     var opt = document.createElement('option');
-    opt.value = team;
-    opt.textContent = team;
-    teamSelect.appendChild(opt);
+    opt.value = p.periodCode;
+    opt.textContent = (p.isClosed ? '🔒 ' : '🟢 ') + (p.periodName || p.periodCode) + (p.isClosed ? ' (مغلقة)' : ' (نشطة)');
+    if (p.isClosed) opt.disabled = true;
+    if (p.periodCode === APP.periodCode) opt.selected = true;
+    sel.appendChild(opt);
   });
-  renderSectors();
+
+  syncPeriodLabelsUI();
+}
+
+function toggleOptionalPeriodSelect() {
+  var wrap = document.getElementById('optionalPeriodWrap');
+  var btn = document.getElementById('togglePeriodBtn');
+  if (!wrap) return;
+  var show = wrap.style.display === 'none';
+  wrap.style.display = show ? 'block' : 'none';
+  if (btn) btn.textContent = show ? 'إخفاء' : 'تغيير الفترة (اختياري)';
+}
+
+function onPeriodSelectChange() {
+  var sel = document.getElementById('periodSelect');
+  if (!sel || !sel.value) return;
+  var p = APP.periods.find(function(x) { return x.periodCode === sel.value; });
+  if (p && !p.isClosed) {
+    APP.periodCode = p.periodCode;
+    APP.periodName = p.periodName || p.periodCode;
+    syncPeriodLabelsUI();
+    showToast('📅 تم تحديد الفترة: ' + APP.periodName, 'success');
+  }
+}
+
+function syncPeriodLabelsUI() {
+  var headerLbl = document.getElementById('activePeriodHeaderLabel');
+  var dispLbl = document.getElementById('selectedPeriodDisplay');
+  if (headerLbl) headerLbl.textContent = APP.periodName;
+  if (dispLbl) dispLbl.textContent = APP.periodName;
+}
+
+// ─── Saved Session Helpers (تسريع الإدخال الميداني) ───
+function saveFieldSession() {
+  try {
+    localStorage.setItem(SESSION_KEY, JSON.stringify({
+      teamName: APP.teamName,
+      employeeNumber: APP.employeeNumber
+    }));
+  } catch (e) {}
+}
+
+function restoreSavedSessionBanner() {
+  try {
+    var raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return;
+    var s = JSON.parse(raw);
+    if (s && s.teamName && s.employeeNumber) {
+      var banner = document.getElementById('savedSessionBanner');
+      var txt = document.getElementById('savedSessionText');
+      if (banner && txt) {
+        txt.textContent = '👤 الجلسة المحفوظة: فريق ' + s.teamName + ' — ' + s.employeeNumber;
+        banner.style.display = 'flex';
+      }
+      var teamSel = document.getElementById('teamSelect');
+      if (teamSel) teamSel.value = s.teamName;
+    }
+  } catch (e) {}
+}
+
+function continueSavedSession() {
+  try {
+    var raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return;
+    var s = JSON.parse(raw);
+    if (s && s.teamName && s.employeeNumber) {
+      APP.teamName = s.teamName;
+      APP.employeeNumber = s.employeeNumber;
+      populateEmployeeOptions(s.teamName);
+      var empSel = document.getElementById('employeeSelect');
+      if (empSel) empSel.value = s.employeeNumber;
+      goStep(3);
+    }
+  } catch (e) {}
+}
+
+function populateEmployeeOptions(team) {
+  var empSelect = document.getElementById('employeeSelect');
+  if (!empSelect) return;
+  empSelect.innerHTML = '<option value="">— اختر الموظف —</option>';
+  if (team === 'عبد الرحمن') {
+    empSelect.innerHTML += '<option value="جمال">1 - جمال</option>';
+    empSelect.innerHTML += '<option value="فتون">2 - فتون</option>';
+    empSelect.innerHTML += '<option value="عبدالرحمن">3 - عبدالرحمن</option>';
+    empSelect.innerHTML += '<option value="احمد">4 - احمد</option>';
+    empSelect.innerHTML += '<option value="هشام">5 - هشام</option>';
+    empSelect.innerHTML += '<option value="هاني عبد الجواد">6 - هاني عبد الجواد</option>';
+  } else {
+    empSelect.innerHTML += '<option value="1">موظف رقم 1</option>';
+    empSelect.innerHTML += '<option value="2">موظف رقم 2</option>';
+    empSelect.innerHTML += '<option value="3">موظف رقم 3</option>';
+  }
 }
 
 // ─── Navigation ───
@@ -52,8 +215,7 @@ function goStep(n) {
   document.getElementById('progressBar').style.width = pct + '%';
   document.getElementById('progressGlow').style.width = pct + '%';
   document.getElementById('stepLabel').textContent = STEP_LABEL[String(n)] || '';
-  document.getElementById('stepBadge').textContent =
-    (n === 'ok') ? '✅' : n + ' / 6';
+  document.getElementById('stepBadge').textContent = (n === 'ok') ? '✅' : n + ' / 6';
 
   window.scrollTo({ top: 0, behavior: 'smooth' });
   APP.step = n;
@@ -74,23 +236,7 @@ function goStep2() {
   selEl.classList.remove('error');
   errEl.textContent = '';
   APP.teamName = team;
-
-  // Dynamic Employee Loading
-  var empSelect = document.getElementById('employeeSelect');
-  empSelect.innerHTML = '<option value="">— اختر الموظف —</option>';
-  if (team === 'عبد الرحمن') {
-    empSelect.innerHTML += '<option value="جمال">1 - جمال</option>';
-    empSelect.innerHTML += '<option value="فتون">2 - فتون</option>';
-    empSelect.innerHTML += '<option value="عبدالرحمن">3 - عبدالرحمن</option>';
-    empSelect.innerHTML += '<option value="احمد">4 - احمد</option>';
-    empSelect.innerHTML += '<option value="هشام">5 - هشام</option>';
-    empSelect.innerHTML += '<option value="هاني عبد الجواد">6 - هاني عبد الجواد</option>';
-  } else {
-    empSelect.innerHTML += '<option value="1">موظف رقم 1</option>';
-    empSelect.innerHTML += '<option value="2">موظف رقم 2</option>';
-    empSelect.innerHTML += '<option value="3">موظف رقم 3</option>';
-  }
-
+  populateEmployeeOptions(team);
   goStep(2);
 }
 
@@ -101,19 +247,21 @@ function goStep3() {
 
   if (!empNo) {
     selEl.classList.add('error');
-    errEl.textContent = 'الرجاء اختيار رقم الموظف';
+    errEl.textContent = 'الرجاء اختيار الموظف';
     selEl.focus();
     return;
   }
   selEl.classList.remove('error');
   errEl.textContent = '';
   APP.employeeNumber = empNo;
+  saveFieldSession();
   goStep(3);
 }
 
 // ─── Step 3: Sector ───
 function renderSectors() {
   var grid = document.getElementById('sectorGrid');
+  if (!grid) return;
   grid.innerHTML = '';
   Object.keys(STATIC_DATA.sectors).forEach(function(sec) {
     var meta = (typeof SECTOR_META !== 'undefined' && SECTOR_META[sec]) || { icon: '🏥' };
@@ -121,9 +269,7 @@ function renderSectors() {
     d.className = 'selection-card';
     d.setAttribute('role', 'button');
     d.setAttribute('tabindex', '0');
-    d.innerHTML =
-      '<span class="icon">' + meta.icon + '</span>' +
-      '<span class="title">' + sec + '</span>';
+    d.innerHTML = '<span class="icon">' + meta.icon + '</span><span class="title">' + sec + '</span>';
     d.onclick = function() { selectSector(sec, d); };
     d.onkeydown = function(e) { if (e.key === 'Enter') selectSector(sec, d); };
     grid.appendChild(d);
@@ -137,12 +283,13 @@ function selectSector(sec, el) {
   setTimeout(function() {
     renderCategories(sec);
     goStep(4);
-  }, 200);
+  }, 180);
 }
 
-// ─── Step 3: Category ───
+// ─── Step 4: Category ───
 function renderCategories(sec) {
   var grid = document.getElementById('categoryGrid');
+  if (!grid) return;
   grid.innerHTML = '';
   (STATIC_DATA.sectors[sec] || []).forEach(function(cat) {
     var meta = (typeof CATEGORY_META !== 'undefined' && CATEGORY_META[cat]) || { icon: '📁' };
@@ -150,9 +297,7 @@ function renderCategories(sec) {
     d.className = 'selection-card';
     d.setAttribute('role', 'button');
     d.setAttribute('tabindex', '0');
-    d.innerHTML =
-      '<span class="icon">' + meta.icon + '</span>' +
-      '<span class="title">' + cat + '</span>';
+    d.innerHTML = '<span class="icon">' + meta.icon + '</span><span class="title">' + cat + '</span>';
     d.onclick = function() { selectCategory(cat, d); };
     d.onkeydown = function(e) { if (e.key === 'Enter') selectCategory(cat, d); };
     grid.appendChild(d);
@@ -166,10 +311,10 @@ function selectCategory(cat, el) {
   setTimeout(function() {
     renderProviders(STATIC_DATA.providers[cat] || []);
     goStep(5);
-  }, 200);
+  }, 180);
 }
 
-// ─── Step 4: Provider ───
+// ─── Step 5: Provider ───
 function renderProviders(list) {
   var sel = document.getElementById('providerSelect');
   sel.innerHTML = '<option value="">— اختر المنشأة —</option>';
@@ -197,7 +342,7 @@ function providerChanged() {
   }
 }
 
-// ─── Step 5: Survey Questions ───
+// ─── Step 6: Survey Questions ───
 function goSurvey() {
   APP.surveyAnswers = {};
   var container = document.getElementById('surveyQuestions');
@@ -206,44 +351,47 @@ function goSurvey() {
   var sharedQs = STATIC_DATA.questions.shared || [];
   var specQs   = (STATIC_DATA.questions.specific || {})[APP.category] || [];
 
-  // Info Box
   var infoBox = document.createElement('div');
   infoBox.className = 'survey-info-box';
   infoBox.innerHTML =
+    '<div class="sib-row"><span class="sib-label">الفترة</span><span class="sib-val" style="color:#6ee7b7">' + APP.periodName + '</span></div>' +
     '<div class="sib-row"><span class="sib-label">الفريق</span><span class="sib-val">' + APP.teamName + '</span></div>' +
-    '<div class="sib-row"><span class="sib-label">موظف رقم</span><span class="sib-val">' + APP.employeeNumber + '</span></div>' +
-    '<div class="sib-row"><span class="sib-label">القطاع</span><span class="sib-val">' + APP.sector + '</span></div>' +
+    '<div class="sib-row"><span class="sib-label">الموظف</span><span class="sib-val">' + APP.employeeNumber + '</span></div>' +
     '<div class="sib-row"><span class="sib-label">التصنيف</span><span class="sib-val">' + APP.category + '</span></div>' +
     '<div class="sib-row"><span class="sib-label">المنشأة</span><span class="sib-val">' + APP.providerName + '</span></div>';
   container.appendChild(infoBox);
 
-  // Shared Questions
   container.appendChild(buildSectionTitle('📋 الأسئلة العامة الموحدة'));
   sharedQs.forEach(function(q) { container.appendChild(buildQuestion(q)); });
 
-  // Specific Questions
   if (specQs.length > 0) {
     container.appendChild(buildSectionTitle('🎯 أسئلة متخصصة — ' + APP.category));
     specQs.forEach(function(q) { container.appendChild(buildQuestion(q)); });
   }
 
-  // Final Questions
   var finalQs = STATIC_DATA.questions.final || [];
   if (finalQs.length > 0) {
     container.appendChild(buildSectionTitle('🌟 التقييم العام'));
     finalQs.forEach(function(q) { container.appendChild(buildQuestion(q)); });
   }
 
-  // ═══ إظهار أبرز الملاحظات السابقة ديناميكياً حسب المنشأة ═══
   renderDynamicFacilityNotes(APP.providerName);
+  loadFacilityTargetAndCount();
 
-  // Handle Stats Board
+  var btn = document.getElementById('surveyBtn');
+  if (btn) btn.disabled = false;
+  APP.isSubmitting = false;
+
+  goStep(6);
+}
+
+function loadFacilityTargetAndCount() {
   var statsBoard = document.getElementById('statsBoard');
-  var cardTotal = document.getElementById('cardStatTotal');
+  var cardTotal  = document.getElementById('cardStatTotal');
   var cardSample = document.getElementById('cardStatSample');
-  var statDone = document.getElementById('statDone');
-  
-  statsBoard.style.display = 'grid'; 
+  var statDone   = document.getElementById('statDone');
+
+  statsBoard.style.display = 'grid';
   statDone.innerHTML = '<span class="spinner-small"></span>';
 
   var targetData = (typeof HOSPITAL_TARGETS !== 'undefined') ? HOSPITAL_TARGETS[APP.providerName] : null;
@@ -268,7 +416,12 @@ function goSurvey() {
     statsBoard.style.gridTemplateColumns = '1fr';
   }
 
-  var countPayload = { action: 'getCounts', providerName: APP.providerName, category: APP.category };
+  var countPayload = {
+    action: 'getCounts',
+    periodCode: APP.periodCode,
+    providerName: APP.providerName,
+    category: APP.category
+  };
   fetch(SCRIPT_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain' },
@@ -276,7 +429,7 @@ function goSurvey() {
   })
   .then(function(r) { return r.json(); })
   .then(function(res) {
-    if(res && res.success) {
+    if (res && res.success) {
       var doneNum = Number(res.count || 0);
       if (targetSample && targetSample > 0) {
         var pct = Math.min(999, Math.round((doneNum / targetSample) * 100));
@@ -285,12 +438,10 @@ function goSurvey() {
         statDone.textContent = doneNum.toLocaleString('en-US');
       }
     } else {
-      statDone.textContent = 'خطأ';
+      statDone.textContent = '—';
     }
   })
-  .catch(function() { statDone.textContent = 'تعذر'; });
-
-  goStep(6);
+  .catch(function() { statDone.textContent = '—'; });
 }
 
 function renderDynamicFacilityNotes(providerName) {
@@ -341,10 +492,9 @@ function buildQuestion(q) {
   w.className = 'q-block';
   w.id = 'qwrap_' + q.code;
 
-  var html = '<div class="q-text">' + q.text + ' <span class="q-req">*</span></div>';
-  if (q.hint) {
-    html += '<div class="q-hint">💡 ' + q.hint + '</div>';
-  }
+  var reqMark = q.type === 'textarea' ? '' : ' <span class="q-req">*</span>';
+  var html = '<div class="q-text">' + q.text + reqMark + '</div>';
+  if (q.hint) html += '<div class="q-hint">💡 ' + q.hint + '</div>';
 
   if (q.type === 'rating3') {
     var icons   = ['😊', '🙂', '😞'];
@@ -370,7 +520,6 @@ function buildQuestion(q) {
   return w;
 }
 
-// ─── Answer Selection ───
 function selR(qcode, el, val) {
   var wrap = document.getElementById('qwrap_' + qcode);
   if (wrap) wrap.style.borderColor = '';
@@ -378,13 +527,81 @@ function selR(qcode, el, val) {
   Array.from(parent.children).forEach(function(c) { c.classList.remove('sel'); });
   el.classList.add('sel');
   APP.surveyAnswers[qcode] = val;
-
-  // Haptic feedback on mobile (if available)
   if (navigator.vibrate) navigator.vibrate(15);
 }
 
-// ─── Submit ───
+// ─── Offline Queue Helpers ───
+function readOfflineQueue() {
+  try {
+    var raw = localStorage.getItem(OFFLINE_QUEUE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch (e) { return []; }
+}
+
+function writeOfflineQueue(arr) {
+  try {
+    localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(arr || []));
+  } catch (e) {}
+  updateOfflineQueueUI();
+}
+
+function enqueueOfflineSurvey(payload) {
+  var q = readOfflineQueue();
+  q.push(payload);
+  writeOfflineQueue(q);
+}
+
+function updateOfflineQueueUI() {
+  var bar = document.getElementById('offlineQueueBar');
+  var txt = document.getElementById('offlineQueueText');
+  if (!bar || !txt) return;
+  var q = readOfflineQueue();
+  if (q.length > 0) {
+    txt.textContent = '📡 لديك ' + q.length + ' استبيان محفوظ محلياً بانتظار الإرسال';
+    bar.style.display = 'flex';
+  } else {
+    bar.style.display = 'none';
+  }
+}
+
+function flushOfflineQueue(showFeedback) {
+  var q = readOfflineQueue();
+  if (!q.length) return;
+  var syncBtn = document.getElementById('offlineSyncBtn');
+  if (syncBtn) syncBtn.disabled = true;
+
+  var remaining = [];
+  var sent = 0;
+
+  var chain = Promise.resolve();
+  q.forEach(function(item) {
+    chain = chain.then(function() {
+      return fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify(item)
+      })
+      .then(function(r) { return r.json(); })
+      .then(function(res) {
+        if (res && res.success) sent++;
+        else remaining.push(item);
+      })
+      .catch(function() { remaining.push(item); });
+    });
+  });
+
+  chain.then(function() {
+    writeOfflineQueue(remaining);
+    if (syncBtn) syncBtn.disabled = false;
+    if (sent > 0) showToast('✅ تم إرسال ' + sent + ' استبيان محفوظ بنجاح!', 'success');
+    else if (showFeedback) showToast('⚠️ لا يزال الاتصال غير مستقر — ستظل الاستبيانات محفوظة بأمان.', 'warn');
+  });
+}
+
+// ─── Submit Survey ───
 function submitSurvey() {
+  if (APP.isSubmitting) return;
+
   var sharedQs = STATIC_DATA.questions.shared || [];
   var specQs   = (STATIC_DATA.questions.specific || {})[APP.category] || [];
   var finalQs  = STATIC_DATA.questions.final || [];
@@ -395,23 +612,24 @@ function submitSurvey() {
   allQs.forEach(function(q) {
     var v = APP.surveyAnswers[q.code];
     var wrap = document.getElementById('qwrap_' + q.code);
-    if (!v && q.type !== 'textarea') { // Textarea (notes) is optional
+    if (!v && q.type !== 'textarea') {
       if (wrap) wrap.style.borderColor = '#F43F5E';
       if (!firstMissingEl) firstMissingEl = wrap;
       missing = true;
-    } else {
-      if (wrap) wrap.style.borderColor = '';
+    } else if (wrap) {
+      wrap.style.borderColor = '';
     }
   });
 
   if (missing) {
-    alert('⚠️ الرجاء الإجابة على جميع الأسئلة المطلوبة');
+    showToast('⚠️ الرجاء الإجابة على جميع الأسئلة المطلوبة أولاً', 'warn');
     if (firstMissingEl) firstMissingEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
 
+  APP.isSubmitting = true;
   var btn = document.getElementById('surveyBtn');
-  btn.disabled = true;
+  if (btn) btn.disabled = true;
   document.getElementById('loadingOverlay').style.display = 'flex';
 
   var payloadAnswers = {};
@@ -421,16 +639,19 @@ function submitSurvey() {
     }
   });
 
+  var clientId = 'CID-' + Date.now() + '-' + Math.floor(Math.random() * 100000);
   var payload = {
-    action:       'saveSurvey',
-    teamName:     APP.teamName,
+    action:         'saveSurvey',
+    clientId:       clientId,
+    periodCode:     APP.periodCode,
+    teamName:       APP.teamName,
     employeeNumber: APP.employeeNumber,
-    sector:       APP.sector,
-    category:     APP.category,
-    providerCode: APP.providerCode,
-    providerName: APP.providerName,
-    location:     APP.location,
-    answers:      payloadAnswers
+    sector:         APP.sector,
+    category:       APP.category,
+    providerCode:   APP.providerCode,
+    providerName:   APP.providerName,
+    location:       APP.location,
+    answers:        payloadAnswers
   };
 
   fetch(SCRIPT_URL, {
@@ -440,30 +661,60 @@ function submitSurvey() {
   })
   .then(function(r) { return r.json(); })
   .then(function(res) {
-    document.getElementById('loadingOverlay').style.display = 'none';
     if (res && res.success) {
+      var okMsg = document.getElementById('successMsg');
+      if (okMsg) {
+        okMsg.innerHTML = 'تم التسجيل في فترة <strong>' + (res.periodName || APP.periodName) + '</strong><br>شكراً على مساهمتك في تحسين جودة الخدمات الصحية بالأقصر';
+      }
       goStep('ok');
+      flushOfflineQueue(false);
     } else {
-      alert('❌ حدث خطأ أثناء الإرسال: ' + (res.error || res.message || JSON.stringify(res)));
-      btn.disabled = false;
+      showToast('❌ تعذر الحفظ: ' + ((res && (res.error || res.message)) || 'خطأ غير متوقع'), 'error');
+      if (btn) btn.disabled = false;
     }
   })
   .catch(function(err) {
+    console.error('submitSurvey network error:', err);
+    enqueueOfflineSurvey(payload);
+    showToast('📡 انقطع الاتصال — تم حفظ الاستبيان محلياً وسيُرسل تلقائياً فور عودة الشبكة!', 'warn');
+    var okMsg = document.getElementById('successMsg');
+    if (okMsg) {
+      okMsg.innerHTML = '📡 تم حفظ التقييم محلياً بأمان (وضع بدون إنترنت)<br>سيُرسل تلقائياً إلى <strong>' + APP.periodName + '</strong> فور عودة الشبكة';
+    }
+    goStep('ok');
+  })
+  .finally(function() {
     document.getElementById('loadingOverlay').style.display = 'none';
-    alert('❌ تعذر الاتصال بالخادم: ' + err.message);
-    btn.disabled = false;
+    APP.isSubmitting = false;
   });
 }
 
-// ─── Reset ───
+// ─── Quick Next / Reset Flows ───
+function startSameFacilitySurvey() {
+  APP.surveyAnswers = {};
+  goSurvey();
+}
+
+function resetForNewFacility() {
+  APP.sector = '';
+  APP.category = '';
+  APP.providerCode = '';
+  APP.providerName = '';
+  APP.location = '';
+  APP.surveyAnswers = {};
+  document.getElementById('providerSelect').innerHTML = '<option value="">— اختر المنشأة —</option>';
+  document.getElementById('actionBtns').style.display = 'none';
+  goStep(3);
+}
+
 function resetApp() {
-  APP.teamName      = '';
-  APP.employeeNumber= '';
-  APP.sector        = '';
-  APP.category      = '';
-  APP.providerCode  = '';
-  APP.providerName  = '';
-  APP.location      = '';
+  APP.teamName = '';
+  APP.employeeNumber = '';
+  APP.sector = '';
+  APP.category = '';
+  APP.providerCode = '';
+  APP.providerName = '';
+  APP.location = '';
   APP.surveyAnswers = {};
 
   document.getElementById('teamSelect').value = '';
@@ -474,5 +725,6 @@ function resetApp() {
   var btn = document.getElementById('surveyBtn');
   if (btn) btn.disabled = false;
 
+  restoreSavedSessionBanner();
   goStep(1);
 }

@@ -1,108 +1,95 @@
 // ═══════════════════════════════════════════════════════════════
-// Config.gs — إعدادات المنظومة المركزية
-// UHIA Luxor System v2.0
+// Config.gs — الإعدادات المركزية لنظام استبيانات UHIA الأقصر
+// الإصدار 6.0 (نظام الكورترات — كل فترة 3 شهور بصفحتها)
 // ═══════════════════════════════════════════════════════════════
 
 var CONFIG = {
-  // معرف Google Sheet (استبدله بعد إنشاء الشيت)
-  SHEET_ID: 'YOUR_GOOGLE_SHEET_ID_HERE',
+  // معرف Google Sheet الرئيسي (يستخدم تلقائياً، أو getActiveSpreadsheet إن كان السكربت مرتبطاً بالشيت)
+  SHEET_ID: '1CdGAtziWhCTDAfhSkGTZp2r1YA7IoSa4JMc3IASmQvc',
 
-  // إعدادات SLA (بالساعات)
-  SLA: {
-    DEFAULT_HOURS:  48,   // الوقت المسموح للرد على الشكوى العادية
-    URGENT_HOURS:   24,   // شكاوى عاجلة (مثلاً طلب مالي غير مشروع)
-    WARNING_HOURS:  36,   // وقت التحذير (قبل انتهاء الـ SLA)
-  },
-
-  // أسماء الشيتات (لا تغيّرها بعد الإنشاء)
   SHEETS: {
-    SETTINGS:    'Settings',
-    PROVIDERS:   'Providers',
-    QUESTIONS:   'Questions',
-    COMPLAINTS:  'Complaints',
-    SURVEYS:     'Surveys',
-    SLA_LOG:     'SLA_Log',
-    AUDIT_LOG:   'AuditLog',
-    KPI_CACHE:   'KPI_Cache',
+    PERIODS_CONFIG:       'Periods_Config',
+    ARCHIVE_KPI:          'Periods_Archive_KPI',
+    DEFAULT_SURVEY_SHEET: 'الربع_الجديد_2026_2027',
+    LEGACY_SURVEYS:       'Surveys_V3',
+    EMPLOYEES:            'Employees',
+    COMPLAINTS:           'Complaints',
+    AUDIT_LOG:            'AuditLog'
   },
 
-  // مؤشرات تقييم الرضا
-  RATING_MAP: {
-    'ضعيف جداً': 1,
-    'ضعيف':      2,
-    'مقبول':     3,
-    'جيد':        4,
-    'جيد جداً':  5,
-  },
+  // الأعمدة القياسية الـ 30 المطابقة تماماً لهيكل الشيت الحي
+  SURVEY_HEADERS: [
+    'رقم الاستبيان',
+    'التاريخ',
+    'اسم الفريق',
+    'رقم الموظف',
+    'القطاع',
+    'نوع المنشأة',
+    'كود المنشأة',
+    'اسم المنشأة',
+    'المكان',
+    'كيف تقيم مدى سهولة حجز الموعد والحصول على الخدمة؟',
+    'ما مدى رضاك عن سرعة وبساطة إجراءات التسجيل ودخول المنشأة؟',
+    'هل تعامل معك الفريق الطبي والإداري باحترام واهتمام بخصوصيتك؟',
+    'هل تنصح أحد معارفك بتلقي العلاج هنا؟',
+    'ملاحظات أو اقتراحات إضافية (اختياري)',
+    'هل قام طبيب الأسرة بالاستماع لك جيداً وشرح خطة العلاج بطريقة واضحة؟',
+    'هل تم صرف الأدوية المقررة لك بالكامل وبشكل ميسر من صيدلية الوحدة؟',
+    'هل كان وقت الانتظار داخل العيادة التخصصية مناسباً لطبيعة الكشف؟',
+    'ما مدى سهولة إجراء الفحوصات (معمل / أشعة) الموصوفة داخل المستشفى؟',
+    'كيف تقيم سرعة تدخل الفريق الطبي لإسعاف الحالة عند الوصول؟',
+    'هل تم إبلاغك أنت أو المرافق بخطة الإسعاف والتعامل الطبي بوضوح؟',
+    'كيف تقيم نظافة الغرف، دورات المياه، ومستوى الراحة أثناء الإقامة؟',
+    'هل استجاب فريق التمريض لاحتياجاتك الطبية والخدمية بالسرعة الكافية طوال فترة إقامتك؟',
+    'كيف تقيم مستوى التجهيزات الطبية والأجهزة المستخدمة في فحص أو جراحة العيون؟',
+    'هل وضح لك الطبيب بدقة تفاصيل العملية (أو خطة العلاج) والتعليمات المتبعة بعدها؟',
+    'كيف تقيم مستوى العناية الفائقة والمتابعة المستمرة للحالة داخل العناية المركزة؟',
+    'هل كان الفريق الطبي يوضح لكم تطورات الحالة الصحية بشفافية ووضوح؟',
+    'كيف تقيم سرعة وبساطة إجراءات سحب العينات دون تكدس أو انتظار طويل؟',
+    'هل تم استلام نتائج التحاليل في الموعد المحدد وبالطريقة المناسبة؟',
+    'هل تم صرف الأدوية المقررة لك من التأمين الصحي الشامل بالكامل دون نواقص؟',
+    'هل قام صيدلي القطاع الخاص بشرح طريقة الاستخدام والجرعات بوضوح؟'
+  ],
 
-  // إعدادات التصنيف التلقائي للشكاوى
-  SEVERITY: {
-    HIGH_KEYWORDS:   ['مال', 'رشوة', 'دفع', 'إهمال', 'وفاة', 'إصابة'],
-    MEDIUM_KEYWORDS: ['انتظار', 'تأخير', 'رفض', 'دواء', 'نقص'],
-    // باقي الكلمات = منخفض
-  },
+  // مدة التخزين المؤقت بالثواني
+  CACHE_TTL_ACTIVE_SEC: 300,   // 5 دقائق للفترة النشطة
+  CACHE_TTL_COUNTS_SEC: 120,   // دقيقتان لعدادات المنشآت
 
-  // إعدادات الـ Rate Limiting
-  RATE_LIMIT: {
-    MAX_PER_HOUR:   5,    // أقصى عدد طلبات لنفس الرقم القومي في ساعة
-    WINDOW_MINUTES: 60,
-  },
-
-  // معلومات الفرع
   BRANCH: {
     NAME: 'فرع الأقصر',
-    CODE: 'LUXOR',
+    CODE: 'LUXOR'
   },
 
-  // إصدار النظام
-  VERSION: '2.0.0',
+  VERSION: '6.0.0'
 };
 
-// ═══════════════════════════════════════════════════════════════
-// دالة مساعدة: تحديد مستوى خطورة الشكوى تلقائياً
-// ═══════════════════════════════════════════════════════════════
-function classifySeverity(text) {
-  if (!text) return 'منخفض';
-  var lower = text.toLowerCase();
-  for (var i = 0; i < CONFIG.SEVERITY.HIGH_KEYWORDS.length; i++) {
-    if (lower.indexOf(CONFIG.SEVERITY.HIGH_KEYWORDS[i]) !== -1) return 'عالٍ';
-  }
-  for (var j = 0; j < CONFIG.SEVERITY.MEDIUM_KEYWORDS.length; j++) {
-    if (lower.indexOf(CONFIG.SEVERITY.MEDIUM_KEYWORDS[j]) !== -1) return 'متوسط';
-  }
-  return 'منخفض';
+function getMainSpreadsheet_() {
+  try {
+    var active = SpreadsheetApp.getActiveSpreadsheet();
+    if (active && active.getId()) return active;
+  } catch (e) {}
+  return SpreadsheetApp.openById(CONFIG.SHEET_ID);
 }
 
-// ═══════════════════════════════════════════════════════════════
-// دالة مساعدة: تحويل درجة التقييم النصية إلى رقم
-// ═══════════════════════════════════════════════════════════════
-function ratingToNumber(text) {
-  return CONFIG.RATING_MAP[text] || 0;
+function generateSurveyId_() {
+  var rand = Math.floor(100000 + Math.random() * 900000);
+  return 'SRV-' + rand;
 }
 
-// ═══════════════════════════════════════════════════════════════
-// دالة مساعدة: توليد ID فريد
-// ═══════════════════════════════════════════════════════════════
-function generateId(prefix) {
-  var now  = new Date();
-  var y    = now.getFullYear().toString().slice(2);
-  var m    = String(now.getMonth() + 1).padStart(2, '0');
-  var d    = String(now.getDate()).padStart(2, '0');
-  var rand = Math.floor(Math.random() * 9000 + 1000);
-  return (prefix || 'ID') + '-' + y + m + d + '-' + rand;
+function formatArabicTimestamp_(d) {
+  var date = d || new Date();
+  var tz = Session.getScriptTimeZone() || 'Africa/Cairo';
+  var ymd = Utilities.formatDate(date, tz, 'yyyy/MM/dd');
+  var h = Number(Utilities.formatDate(date, tz, 'H'));
+  var minSec = Utilities.formatDate(date, tz, 'mm:ss');
+  var ampm = h >= 12 ? 'م' : 'ص';
+  var h12 = h % 12;
+  if (h12 === 0) h12 = 12;
+  return h12 + ':' + minSec + ' ' + ampm + ' ' + ymd;
 }
 
-// ═══════════════════════════════════════════════════════════════
-// دالة مساعدة: إنشاء response موحد
-// ═══════════════════════════════════════════════════════════════
-function okResponse(data) {
+function buildJsonResponse_(data) {
   return ContentService
-    .createTextOutput(JSON.stringify(Object.assign({ success: true }, data)))
-    .setMimeType(ContentService.MimeType.JSON);
-}
-
-function errResponse(message) {
-  return ContentService
-    .createTextOutput(JSON.stringify({ success: false, error: message }))
+    .createTextOutput(JSON.stringify(data))
     .setMimeType(ContentService.MimeType.JSON);
 }

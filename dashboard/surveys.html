@@ -3,36 +3,85 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>لوحة مؤشرات الأداء — UHIA الأقصر</title>
+<title>لوحة مؤشرات الاستبيانات V6.0 — UHIA الأقصر</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-<script src="../config.js?v=7"></script>
-<script src="notes_data.js?v=5"></script>
-<link rel="stylesheet" href="dashboard.css?v=9">
+<script src="../config.js?v=62"></script>
+<script src="../data.js?v=62"></script>
+<script src="notes_data.js?v=6"></script>
+<link rel="stylesheet" href="dashboard.css?v=60">
 </head>
 <body>
 
 <!-- Particle Canvas -->
 <canvas id="particleCanvas"></canvas>
 
-<div class="dash-wrap" id="dashWrap">
+<!-- ══ Login Screen (محمية بنفس حسابات الإدارة العليا) ══ -->
+<div class="surveys-login-screen" id="loginScreen">
+  <div class="surveys-login-card">
+    <div class="login-logo-wrap">
+      <img src="../uhia.png" alt="UHIA" onerror="this.style.display='none'">
+    </div>
+    <h1>لوحة مؤشرات الاستبيانات — فرع الأقصر</h1>
+    <p class="login-sub">نظام إدارة وتحليل استبيانات رضا المنتفعين (الإصدار 6.0 — نظام الكورترات)</p>
+    <div class="login-field">
+      <label for="loginUserInput">اسم المستخدم أو رقم الهاتف</label>
+      <input type="text" id="loginUserInput" dir="ltr" autocomplete="username" placeholder="ceo / rehab / admin">
+    </div>
+    <div class="login-field">
+      <label for="loginPwdInput">كلمة المرور</label>
+      <input type="password" id="loginPwdInput" dir="ltr" autocomplete="current-password" placeholder="••••••" onkeydown="if(event.key==='Enter')doSurveysLogin()">
+    </div>
+    <div id="loginErrorMsg" class="login-error-msg" role="alert"></div>
+    <button type="button" id="loginSubmitBtn" class="login-submit-btn" onclick="doSurveysLogin()">🔐 تسجيل الدخول</button>
+    <div class="login-foot-note">الهيئة العامة للتأمين الصحي الشامل — فرع الأقصر</div>
+  </div>
+</div>
+
+<div class="dash-wrap" id="dashWrap" style="display:none;">
 
   <!-- ══ Top Navbar ══ -->
   <nav class="top-navbar">
     <div class="logo"><img src="../uhia.png" alt="UHIA" onerror="this.style.display='none'"></div>
     <div class="nav-tabs">
       <a href="#" class="active" onclick="switchSection('surveys',this)">📊 مؤشرات الاستبيانات</a>
+      <a href="#" onclick="switchSection('targets',this)">🎯 تحقيق المستهدف (10%)</a>
       <a href="#" onclick="switchSection('teams',this)">👥 أداء الفرق</a>
       <a href="#" onclick="switchSection('notes',this)">📝 ملاحظات ومقترحات المنشآت</a>
     </div>
-    <div style="display:flex;align-items:center;gap:12px;">
+    <div class="nav-right-tools">
+      <div class="user-chip" id="loggedUserChip">👤 الإدارة</div>
       <div class="time-widget">
         <h3 id="clockTime">--:--:--</h3>
         <p id="clockDate">--/--/----</p>
       </div>
+      <button type="button" class="btn-logout-mini" onclick="doSurveysLogout()" title="تسجيل الخروج">🚪 خروج</button>
     </div>
   </nav>
+
+  <!-- ══ Quarter / Period Control Bar ══ -->
+  <div class="quarter-bar" id="quarterBar">
+    <div class="quarter-bar-group">
+      <label for="periodSelectDash">📅 الفترة (الكوارتر):</label>
+      <select id="periodSelectDash" class="quarter-select" onchange="onDashPeriodChange()">
+        <option value="الربع_الجديد_2026_2027">🟢 الربع الجديد 2026/2027 (ديسمبر - مارس) — نشطة</option>
+        <option value="Q4_2026">🔒 الربع الرابع 2026 (أكتوبر - نوفمبر) — مغلقة</option>
+        <option value="Q3_2026">🔒 الربع الثالث 2026 (يوليو - سبتمبر) — مغلقة</option>
+        <option value="ALL">📊 جميع الفترات (تراكمي)</option>
+      </select>
+      <span id="dashPeriodStatusPill" class="period-status-pill is-active">🟢 فترة نشطة</span>
+    </div>
+    <div class="quarter-bar-group">
+      <label for="comparePeriodSelect">⚖️ مقارنة مع (اختياري):</label>
+      <select id="comparePeriodSelect" class="quarter-select quarter-select-cmp" onchange="onComparePeriodChange()">
+        <option value="">— بدون مقارنة —</option>
+        <option value="Q3_2026">الربع الثالث 2026 (Q3)</option>
+        <option value="Q4_2026">الربع الرابع 2026 (Q4)</option>
+        <option value="الربع_الجديد_2026_2027">الربع الجديد 2026/2027</option>
+      </select>
+    </div>
+  </div>
 
   <!-- ══ Content ══ -->
   <div class="content-sections">
@@ -59,42 +108,61 @@
       <!-- KPIs -->
       <div class="kpi-grid">
         
-        <div class="kpi-wrapper" data-tooltip="يمثل العدد الإجمالي لكل الاستبيانات التي تم جمعها بنجاح حتى الآن.">
+        <div class="kpi-wrapper" data-tooltip="يمثل العدد الإجمالي لكل الاستبيانات التي تم جمعها في الفترة المحددة.">
           <div class="kpi-card glass-card info">
             <div class="kpi-title">إجمالي الاستبيانات المُنجزة</div>
             <div class="kpi-val" id="kpiSurveyTotal">—</div>
+            <div class="kpi-delta" id="deltaSurveyTotal"></div>
             <canvas class="kpi-sparkline" id="sparkTotal"></canvas>
             <div class="kpi-icon">📋</div>
           </div>
         </div>
 
-        <div class="kpi-wrapper" data-tooltip="هو المتوسط العام لرضا المرضى عبر جميع الأقسام والمستشفيات، ويُحسب من إجابات أسئلة التقييم.">
+        <div class="kpi-wrapper" data-tooltip="المتوسط العام لرضا المرضى عبر جميع الأقسام والمستشفيات والوحدات في الفترة المحددة.">
           <div class="kpi-card glass-card success">
             <div class="kpi-title">متوسط نسبة رضا المنتفعين</div>
             <div class="kpi-val" id="kpiSatisfaction">—</div>
             <div class="kpi-trend" id="kpiSatTrend" style="color:#34d399"></div>
+            <div class="kpi-delta" id="deltaSatisfaction"></div>
             <div class="kpi-icon">⭐</div>
           </div>
         </div>
 
-        <div class="kpi-wrapper" data-tooltip="مؤشر يطرح نسبة غير الراضين من نسبة الراضين. الرقم الموجب يعني أن الراضين أكثر، والرقم السالب يعني أن غير الراضين أكثر.">
+        <div class="kpi-wrapper" data-tooltip="مؤشر التوصية المحسوب مباشرة من إجابات (نعم / لا) لسؤال التوصية بالمنشأة.">
           <div class="kpi-card glass-card warning">
             <div class="kpi-title">مؤشر التوصية (NPS)</div>
             <div class="kpi-val" id="kpiNPS">—</div>
             <div style="font-size:0.75rem;color:#94a3b8;margin-top:6px;">نسبة مَن يوصون بالخدمة</div>
+            <div class="kpi-delta" id="deltaNPS"></div>
             <div class="kpi-icon">👍</div>
           </div>
         </div>
 
-        <div class="kpi-wrapper" data-tooltip="عدد المستشفيات والمراكز التي تم إجراء استبيانات فيها.">
+        <div class="kpi-wrapper" data-tooltip="عدد المستشفيات والمراكز والوحدات التي تم إجراء استبيانات فيها خلال الفترة.">
           <div class="kpi-card glass-card purple">
             <div class="kpi-title">المنشآت الصحية المغطاة</div>
             <div class="kpi-val" id="kpiCovered">—</div>
-            <div style="font-size:0.75rem;color:#94a3b8;margin-top:6px;">من إجمالي المنشآت المسجلة</div>
+            <div style="font-size:0.75rem;color:#94a3b8;margin-top:6px;">خلال الفترة المحددة</div>
+            <div class="kpi-delta" id="deltaCovered"></div>
             <div class="kpi-icon">🏥</div>
           </div>
         </div>
 
+      </div>
+
+      <!-- Daily Trend Panel -->
+      <div class="chart-panel mt-24">
+        <div class="panel-header-block">
+          <div class="panel-title-row">
+            <div class="panel-title"><span class="title-icon">📈</span> الاتجاه اليومي للإنجاز ومستوى الرضا</div>
+            <span class="panel-badge blue" id="dailyTrendPeriodBadge">الفترة النشطة</span>
+          </div>
+          <p class="panel-desc">يعرض عدد الاستبيانات المُنجزة يومياً (الأعمدة) مع تطور نسبة رضا المنتفعين اليومية (الخط الذهبي) لمتابعة وتيرة العمل الميداني داخل الفترة.</p>
+          <div class="panel-insight insight-info" id="smartInsightDaily">
+            <span>💡</span><span>جارٍ تحليل البيانات...</span>
+          </div>
+        </div>
+        <div class="chart-body"><div class="chart-container"><canvas id="dailyTrendChart"></canvas></div></div>
       </div>
 
       <!-- Row 1: Sector Pie + Category Donut -->
@@ -310,6 +378,46 @@
     </section>
 
     <!-- ═══════════════════════════════════
+         SECTION: Targets Progress (10%)
+         ═══════════════════════════════════ -->
+    <section id="targets">
+      <div class="page-header">
+        <h1>🎯 متابعة تحقيق المستهدف (10%) للمنشآت</h1>
+        <div class="header-actions">
+          <button class="btn-export" id="btnExportTargets" onclick="exportTargetsCSV()" disabled>📥 تصدير جدول المستهدفات (CSV)</button>
+        </div>
+      </div>
+
+      <div class="chart-panel">
+        <div class="panel-header-block">
+          <div class="panel-title-row">
+            <div class="panel-title"><span class="title-icon">📊</span> موقف الإنجاز مقابل المستهدف خلال الفترة المحددة</div>
+            <span class="panel-badge green" id="targetsPeriodBadge">—</span>
+          </div>
+          <p class="panel-desc">يقارن عدد الاستبيانات المُنجزة لكل منشأة خلال الفترة المختارة مقابل مستهدف العينة (10% من التردد) مع إبراز الفارق عن فترة المقارنة إن وُجدت.</p>
+        </div>
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>المنشأة</th>
+                <th>التصنيف</th>
+                <th>المُنجز بالفترة</th>
+                <th>المستهدف (10%)</th>
+                <th>نسبة التحقيق</th>
+                <th>نسبة الرضا</th>
+                <th>مقارنة بالفترة السابقة</th>
+              </tr>
+            </thead>
+            <tbody id="targetsProgressBody">
+              <tr><td colspan="7" style="text-align:center;color:#94a3b8;padding:24px;">جارٍ تحميل البيانات...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ═══════════════════════════════════
          SECTION: Teams
          ═══════════════════════════════════ -->
     <section id="teams">
@@ -384,37 +492,14 @@
         <div class="chart-body"><div class="chart-container tall"><canvas id="employeeBubbleChart"></canvas></div></div>
       </div>
 
-      <!-- Notes Summary Box -->
-      <div class="notes-summary-panel">
+      <!-- Dynamic Quality & Top Notes Box -->
+      <div class="notes-summary-panel" id="teamsQualityPanel">
         <div class="notes-summary-header">
-          <span class="notes-summary-icon">📝</span>
-          <h2 class="notes-summary-title">أبرز ملاحظات المنتفعين (ملخص تحليلي)</h2>
+          <span class="notes-summary-icon">🛡️</span>
+          <h2 class="notes-summary-title">مؤشر جودة الإدخال الميداني وأبرز الملاحظات المرصودة في الفترة</h2>
         </div>
-        <ul class="notes-list">
-          <li>
-            <span class="note-icon">⏳</span>
-            <span class="note-text">تأخير في صرف الأدوية في بعض الأحيان بسبب الزحام في الصيدلية.</span>
-          </li>
-          <li>
-            <span class="note-icon">👨‍⚕️</span>
-            <span class="note-text">الخدمة الطبية ممتازة ولكن نتمنى توفير طبيب أسنان أو عيادة رمد في الفترة المسائية.</span>
-          </li>
-          <li>
-            <span class="note-icon">🌡️</span>
-            <span class="note-text">شكاوى من عدم توفر تكييف أو مراوح في بعض أماكن وصالات الانتظار.</span>
-          </li>
-          <li>
-            <span class="note-icon">📋</span>
-            <span class="note-text">طول مدة الانتظار قبل الدخول للطبيب أو في قسم التسجيل.</span>
-          </li>
-          <li>
-            <span class="note-icon">📄</span>
-            <span class="note-text">تأخير في استخراج خطابات الإحالة وقرارات العلاج، ونرجو تسريع الإجراءات الإدارية.</span>
-          </li>
-          <li>
-            <span class="note-icon">💊</span>
-            <span class="note-text">نقص في بعض أصناف الأدوية مما يضطر البعض لشرائها من الخارج.</span>
-          </li>
+        <ul class="notes-list" id="dynamicTeamsNotesList">
+          <li><span class="note-icon">⏳</span><span class="note-text">جارٍ تحليل بيانات الفترة...</span></li>
         </ul>
       </div>
 
@@ -429,12 +514,33 @@
         <div style="display:flex;align-items:center;justify-content:space-between;width:100%;flex-wrap:wrap;gap:12px;">
           <div>
             <h1>📝 سجل ومصفوفة ملاحظات ومقترحات المنتفعين</h1>
-            <p style="color:#94a3b8;font-size:0.9rem;margin-top:4px;">تحليل نوعي شامل واستخراج لكافة الشكاوى والمقترحات الميدانية من شيت الاستبيانات (UHIA-LuxorSystem 5)</p>
+            <p style="color:#94a3b8;font-size:0.9rem;margin-top:4px;" id="notesPeriodSubtitle">تحليل نوعي حي ومباشر للملاحظات والمقترحات الميدانية حسب الفترة المختارة</p>
           </div>
           <div class="header-actions">
             <button class="btn-export" onclick="exportNotesCSV()">📥 تصدير الملاحظات (Excel / CSV)</button>
-            <span class="notes-header-badge">📊 تم الفرز والتصنيف من 7,506 استبيان</span>
+            <span class="notes-header-badge" id="notesSurveyCountBadge">📊 جارٍ الفرز...</span>
           </div>
+        </div>
+      </div>
+
+      <!-- Notes Filter Toolbar -->
+      <div class="notes-toolbar">
+        <input type="search" id="notesSearchInput" class="notes-search-input" placeholder="🔍 ابحث في الملاحظات أو اسم المنشأة..." oninput="filterNotesCards()">
+        <select id="notesFacilitySelect" class="quarter-select" onchange="onFacilityDropdownChange()">
+          <option value="all">🏥 عرض جميع المنشآت</option>
+        </select>
+        <div class="chart-filter-pills">
+          <button class="filter-pill active" onclick="setFacTypeFilter('all', this)">الكل</button>
+          <button class="filter-pill" onclick="setFacTypeFilter('hospital', this)">المستشفيات</button>
+          <button class="filter-pill" onclick="setFacTypeFilter('center_unit', this)">الوحدات والمراكز</button>
+        </div>
+        <div class="chart-filter-pills">
+          <button class="filter-pill active" onclick="setCatFilter('all', this)">كل المحاور</button>
+          <button class="filter-pill" onclick="setCatFilter('meds', this)">💊 أدوية</button>
+          <button class="filter-pill" onclick="setCatFilter('waiting', this)">⏱️ انتظار</button>
+          <button class="filter-pill" onclick="setCatFilter('security', this)">🛡️ تعامل وأمن</button>
+          <button class="filter-pill" onclick="setCatFilter('diagnostics', this)">🔬 معامل وأشعة</button>
+          <button class="filter-pill" onclick="setCatFilter('praise', this)">⭐ إشادات</button>
         </div>
       </div>
 
@@ -443,7 +549,7 @@
         <div class="notes-kpi-item">
           <div>
             <div class="notes-kpi-title">إجمالي الملاحظات المرصودة</div>
-            <div class="notes-kpi-num" style="color:#f59e0b;" id="statTotalNotes">518+</div>
+            <div class="notes-kpi-num" style="color:#f59e0b;" id="statTotalNotes">—</div>
           </div>
           <div class="notes-kpi-icon">📝</div>
         </div>
@@ -451,15 +557,15 @@
         <div class="notes-kpi-item">
           <div>
             <div class="notes-kpi-title">المنشآت ذات الملاحظات النشطة</div>
-            <div class="notes-kpi-num" style="color:#3b82f6;" id="statTotalFacs">14</div>
+            <div class="notes-kpi-num" style="color:#3b82f6;" id="statTotalFacs">—</div>
           </div>
           <div class="notes-kpi-icon">🏥</div>
         </div>
 
         <div class="notes-kpi-item">
           <div>
-            <div class="notes-kpi-title">المستشفيات التخصصية الكبرى</div>
-            <div class="notes-kpi-num" style="color:#ec4899;">6</div>
+            <div class="notes-kpi-title">المستشفيات التخصصية</div>
+            <div class="notes-kpi-num" style="color:#ec4899;" id="statHospNotesFacs">—</div>
           </div>
           <div class="notes-kpi-icon">🏢</div>
         </div>
@@ -467,7 +573,7 @@
         <div class="notes-kpi-item">
           <div>
             <div class="notes-kpi-title">مراكز ووحدات طب الأسرة</div>
-            <div class="notes-kpi-num" style="color:#10b981;">8</div>
+            <div class="notes-kpi-num" style="color:#10b981;" id="statUnitNotesFacs">—</div>
           </div>
           <div class="notes-kpi-icon">🩺</div>
         </div>
@@ -502,6 +608,6 @@
   <p>جارٍ تحميل بيانات الأداء...</p>
 </div>
 
-<script src="surveys.js?v=9"></script>
+<script src="surveys.js?v=60"></script>
 </body>
 </html>

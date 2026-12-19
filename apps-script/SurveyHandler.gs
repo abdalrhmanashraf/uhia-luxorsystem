@@ -1,97 +1,174 @@
 // ═══════════════════════════════════════════════════════════════
-// SurveyHandler.gs — معالج استقبال وحفظ الاستبيانات
-// UHIA Luxor System v2.0
+// SurveyHandler.gs — استقبال وحفظ الاستبيانات والعدادات حسب الفترة
+// UHIA Luxor System v6.0
 // ═══════════════════════════════════════════════════════════════
 
 /**
- * المدخلات المتوقعة (payload):
- * {
- *   nationalId, name, phone,
- *   category, providerCode, providerName,
- *   answers: { Q_COM_01, Q_COM_02, ... }
- * }
+ * حفظ استبيان جديد في ورقة الفترة النشطة (أو الفترة المختارة اختيارياً)
  */
 function saveSurvey(payload) {
+  var lock = LockService.getScriptLock();
   try {
     if (!payload || !payload.answers || typeof payload.answers !== 'object') {
-      return { success: false, error: 'لا توجد إجابات' };
+      return { success: false, error: 'لا توجد إجابات مرسلة' };
     }
 
-    var isFieldTeamFormat = Boolean(payload.teamName || payload.employeeNumber);
-    if (!isFieldTeamFormat && (!payload.nationalId || !payload.name || !payload.phone)) {
-      return { success: false, error: 'بيانات ناقصة' };
-    }
-
-    // ── 2. Rate Limiting (للمدخلات بالرقم القومي) ─────────────────
-    if (payload.nationalId && typeof isRateLimited === 'function' && isRateLimited(payload.nationalId)) {
-      return { success: false, error: 'تم تجاوز الحد المسموح. حاول لاحقاً' };
-    }
-
-    // ── 3. حساب متوسط درجة الرضا ─────────────────────────────────
-    var ans = payload.answers || {};
-    var total = 0, count = 0;
-    Object.keys(ans).forEach(function(k) {
-      var val = ans[k];
-      if (!val) return;
-      if (val === 'راضٍ جداً' || val === 'راضي جداً') { total += 100; count++; }
-      else if (val === 'راضٍ' || val === 'راضي') { total += 67; count++; }
-      else if (val === 'غير راضٍ' || val === 'غير راضي') { total += 20; count++; }
-      else {
-        var num = ratingToNumber(val);
-        if (num > 0) { total += (num / 5) * 100; count++; }
+    // 1. التحقق من منع التكرار (Idempotency) لطلبات Offline Queue أو النقرات المكررة
+    var cache = CacheService.getScriptCache();
+    var clientId = String(payload.clientId || '').trim();
+    if (clientId) {
+      var existingSrv = cache.get('dup_' + clientId);
+      if (existingSrv) {
+        return {
+          success: true,
+          id: existingSrv,
+          duplicatePrevented: true,
+          message: 'تم استلام هذا الاستبيان مسبقاً'
+        };
       }
-    });
-    var avgScore = count > 0 ? Math.round(total / count) : 0;
+    }
 
-    // ── 4. توليد ID الاستبيان ────────────────────────────────────
-    var surveyId = generateId('SRV');
-    var now      = new Date();
+    // 2. تحديد الفترة المستهدفة
+    var period = resolvePeriod_(payload.periodCode, true);
+    if (!period || period.error) {
+      return { success: false, error: (period && period.error) || 'تعذر تحديد الفترة النشطة' };
+    }
 
-    // ── 5. حفظ الصف في شيت Surveys ───────────────────────────────
-    var row = [
-      surveyId,
-      now,
-      String(payload.nationalId || payload.teamName || ''),
-      String(payload.name || payload.employeeNumber || ''),
-      String(payload.phone || payload.sector || ''),
-      payload.category     || '',
-      payload.providerCode || '',
-      payload.providerName || '',
-      payload.location || (typeof extractLocation === 'function' ? extractLocation(payload.providerCode) : ''),
-      JSON.stringify(ans),
-      avgScore,
-    ];
+    lock.waitLock(15000);
 
-    appendRow(CONFIG.SHEETS.SURVEYS, row);
+    var sh = ensurePeriodSheet_(period.sheetName);
+    var surveyId = generateSurveyId_();
+    var nowStr = formatArabicTimestamp_(new Date());
 
-    writeAuditLog('CREATE_SURVEY', surveyId,
-      'Category:' + (payload.category || '') + ' | AvgScore:' + avgScore,
-      isFieldTeamFormat ? ('team_' + (payload.teamName || '')) : 'public_form');
+    // 3. بناء الصف بالـ 30 عمود العربية بالترتيب القياسي الدقيق
+    var headers = CONFIG.SURVEY_HEADERS;
+    var ans = payload.answers || {};
+    var row = new Array(headers.length);
+    for (var idx = 0; idx < headers.length; idx++) row[idx] = '';
 
-    return { success: true, id: surveyId, avgScore: avgScore };
+    row[0] = surveyId;
+    row[1] = nowStr;
+    row[2] = String(payload.teamName || '').trim();
+    row[3] = String(payload.employeeNumber || '').trim();
+    row[4] = String(payload.sector || '').trim();
+    row[5] = String(payload.category || '').trim();
+    row[6] = String(payload.providerCode || '').trim();
+    row[7] = String(payload.providerName || '').trim();
+    row[8] = String(payload.location || '').trim();
+
+    // مطابقة كل سؤال بعموده الدقيق
+    for (var c = 9; c < headers.length; c++) {
+      var colTitle = headers[c];
+      if (ans[colTitle] !== undefined && ans[colTitle] !== null) {
+        row[c] = String(ans[colTitle]).trim();
+      }
+    }
+
+    sh.appendRow(row);
+
+    if (clientId) {
+      cache.put('dup_' + clientId, surveyId, 21600); // 6 ساعات
+    }
+
+    // تحديث عداد المنشأة في الكاش بشكل فوري إن وجد
+    invalidateCountsCache_(period.periodCode);
+
+    return {
+      success: true,
+      id: surveyId,
+      periodCode: period.periodCode,
+      periodName: period.periodName,
+      sheetName: period.sheetName
+    };
   } catch (e) {
     Logger.log('saveSurvey Error: ' + e.message);
-    return { success: false, error: e.message };
+    return { success: false, error: 'تعذر حفظ الاستبيان: ' + e.message };
+  } finally {
+    try { lock.releaseLock(); } catch (err) {}
   }
 }
 
 /**
- * إرجاع عدد الاستبيانات المنجزة لمنشأة وتصنيف محددين
+ * إرجاع عدد الاستبيانات المنجزة لمنشأة وتصنيف داخل الفترة المختارة فقط (افتراضياً الفترة النشطة)
  */
 function getSurveyCounts(payload) {
   try {
-    var providerName = String((payload && payload.providerName) || '');
-    var category     = String((payload && payload.category) || '');
-    var rows = getAllRows(CONFIG.SHEETS.SURVEYS);
-    var count = 0;
-    rows.forEach(function(r) {
-      var matchProv = !providerName || String(r.providerName || '') === providerName;
-      var matchCat  = !category || String(r.category || '') === category;
-      if (matchProv && matchCat) count++;
-    });
-    return { success: true, count: count };
+    var providerName = String((payload && payload.providerName) || '').trim();
+    var category     = String((payload && payload.category) || '').trim();
+    var period       = resolvePeriod_(payload && payload.periodCode, false);
+    if (!period) {
+      return { success: false, count: 0, error: 'فترة غير صالحة' };
+    }
+
+    var cache = CacheService.getScriptCache();
+    var mapKey = 'cntmap_v6_' + period.periodCode;
+    var cachedJson = cache.get(mapKey);
+    var mapObj = null;
+
+    if (cachedJson) {
+      try { mapObj = JSON.parse(cachedJson); } catch (e) { mapObj = null; }
+    }
+
+    if (!mapObj) {
+      mapObj = buildCountsMapForSheet_(period.sheetName);
+      try {
+        var str = JSON.stringify(mapObj);
+        if (str.length < 95000) {
+          cache.put(mapKey, str, CONFIG.CACHE_TTL_COUNTS_SEC);
+        }
+      } catch (e) {}
+    }
+
+    var exactKey = providerName + '||' + category;
+    var count = mapObj.byPair[exactKey] || 0;
+    var totalFacility = mapObj.byProvider[providerName] || 0;
+
+    return {
+      success: true,
+      count: count,
+      totalFacilityCount: totalFacility,
+      totalPeriodCount: mapObj.total || 0,
+      periodCode: period.periodCode,
+      periodName: period.periodName
+    };
   } catch (e) {
     Logger.log('getSurveyCounts Error: ' + e.message);
     return { success: false, count: 0, error: e.message };
   }
+}
+
+function buildCountsMapForSheet_(sheetName) {
+  var ss = getMainSpreadsheet_();
+  var sh = ss.getSheetByName(sheetName);
+  var out = { total: 0, byPair: {}, byProvider: {} };
+  if (!sh || sh.getLastRow() < 2) return out;
+
+  var lastRow = sh.getLastRow();
+  // نقرأ الأعمدة F..H فقط (نوع المنشأة، كود المنشأة، اسم المنشأة) لتقليل الذاكرة والسرعة
+  var vals = sh.getRange(2, 6, lastRow - 1, 3).getValues();
+  for (var i = 0; i < vals.length; i++) {
+    var cat = String(vals[i][0] || '').trim();
+    var fac = String(vals[i][2] || '').trim();
+    if (!fac) continue;
+    out.total++;
+    out.byProvider[fac] = (out.byProvider[fac] || 0) + 1;
+    var k = fac + '||' + cat;
+    out.byPair[k] = (out.byPair[k] || 0) + 1;
+  }
+  return out;
+}
+
+function invalidateCountsCache_(periodCode) {
+  try {
+    CacheService.getScriptCache().remove('cntmap_v6_' + periodCode);
+  } catch (e) {}
+}
+
+function clearActivePeriodCache_(periodCode) {
+  try {
+    var c = CacheService.getScriptCache();
+    c.remove('cntmap_v6_' + periodCode);
+    c.remove('dash_v6_' + periodCode);
+    c.remove('dash_v6_ALL');
+  } catch (e) {}
 }
