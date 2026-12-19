@@ -79,19 +79,66 @@ function getGrad(ctx, c1, c2) {
 }
 function destroyChart(k) { if (charts[k]) { charts[k].destroy(); charts[k] = null; } }
 
+var DASH_PASS_KEY = 'uhia_surveys_auth_v68';
+var DASH_PASS_VALUE = 'admin123';
+
 // ──────────────────────────────────────────────
-// Init (مباشر بدون شاشة دخول)
+// Init & Password Gate
 // ──────────────────────────────────────────────
 window.addEventListener('load', function() {
   Chart.defaults.color = '#94a3b8';
   Chart.defaults.font.family = "'Cairo', sans-serif";
   Chart.defaults.font.size = 12;
 
+  try {
+    if (localStorage.getItem(DASH_PASS_KEY) === '1') {
+      unlockSurveysDash();
+      return;
+    }
+  } catch (e) {}
+
+  var loginEl = document.getElementById('loginScreen');
+  if (loginEl) loginEl.style.display = 'flex';
+  var loader = document.getElementById('fullLoading');
+  if (loader) loader.style.display = 'none';
+});
+
+function doSurveysLogin() {
+  var pwdInput = (document.getElementById('loginPwdInput').value || '').trim();
+  var errEl = document.getElementById('loginErrorMsg');
+  if (!pwdInput) {
+    errEl.textContent = '⚠️ الرجاء إدخال كلمة المرور';
+    return;
+  }
+  if (pwdInput === DASH_PASS_VALUE) {
+    try { localStorage.setItem(DASH_PASS_KEY, '1'); } catch (e) {}
+    errEl.textContent = '';
+    unlockSurveysDash();
+  } else {
+    errEl.textContent = '❌ كلمة المرور غير صحيحة';
+  }
+}
+
+function unlockSurveysDash() {
+  var loginEl = document.getElementById('loginScreen');
+  var wrapEl = document.getElementById('dashWrap');
+  if (loginEl) loginEl.style.display = 'none';
+  if (wrapEl) wrapEl.style.display = 'block';
   updateClock();
   setInterval(updateClock, 1000);
   populateDashPeriodDropdowns(PERIODS_LIST);
   loadData(false);
-});
+}
+
+function doSurveysLogout() {
+  try { localStorage.removeItem(DASH_PASS_KEY); } catch (e) {}
+  var wrapEl = document.getElementById('dashWrap');
+  var loginEl = document.getElementById('loginScreen');
+  if (wrapEl) wrapEl.style.display = 'none';
+  if (loginEl) loginEl.style.display = 'flex';
+  var pwd = document.getElementById('loginPwdInput');
+  if (pwd) pwd.value = '';
+}
 
 function updateClock() {
   var n = new Date();

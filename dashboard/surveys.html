@@ -17,7 +17,25 @@
 <!-- Particle Canvas -->
 <canvas id="particleCanvas"></canvas>
 
-<div class="dash-wrap" id="dashWrap">
+<!-- ══ Login Screen (محمية بكلمة مرور) ══ -->
+<div class="surveys-login-screen" id="loginScreen">
+  <div class="surveys-login-card">
+    <div class="login-logo-wrap">
+      <img src="../uhia.png" alt="UHIA" onerror="this.style.display='none'">
+    </div>
+    <h1>لوحة مؤشرات الاستبيانات — فرع الأقصر</h1>
+    <p class="login-sub">الرجاء إدخال كلمة المرور للدخول إلى لوحة المتابعة والمؤشرات</p>
+    <div class="login-field">
+      <label for="loginPwdInput">كلمة المرور</label>
+      <input type="password" id="loginPwdInput" dir="ltr" autocomplete="current-password" placeholder="أدخل كلمة المرور..." onkeydown="if(event.key==='Enter')doSurveysLogin()">
+    </div>
+    <div id="loginErrorMsg" class="login-error-msg" role="alert"></div>
+    <button type="button" id="loginSubmitBtn" class="login-submit-btn" onclick="doSurveysLogin()">🔐 دخول</button>
+    <div class="login-foot-note">الهيئة العامة للتأمين الصحي الشامل — فرع الأقصر</div>
+  </div>
+</div>
+
+<div class="dash-wrap" id="dashWrap" style="display:none;">
 
   <!-- ══ Top Navbar ══ -->
   <nav class="top-navbar">
@@ -33,6 +51,7 @@
         <h3 id="clockTime">--:--:--</h3>
         <p id="clockDate">--/--/----</p>
       </div>
+      <button type="button" class="btn-logout-mini" onclick="doSurveysLogout()" title="قفل اللوحة">🔒 خروج</button>
     </div>
   </nav>
 
