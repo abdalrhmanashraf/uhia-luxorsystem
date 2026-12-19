@@ -134,8 +134,9 @@ function ensurePeriodSheet_(sheetName) {
 }
 
 /**
- * دالة مزامنة انتقالية (تُشغّل يدوياً مرة واحدة بعد نشر v6.0):
- * تنقل أي استبيانات جديدة وصلت إلى Surveys_V3 بعد 2026-12-15 ولم تُنقل بعد إلى الربع الجديد بدون أي تكرار.
+ * دالة مزامنة انتقالية (تُشغّل يدوياً أو عبر API):
+ * تنقل أي استبيانات جديدة وصلت إلى Surveys_V3 منذ 2026-12-15 ولم تُنقل بعد إلى الربع الجديد،
+ * باستخدام مفتاح مركّب (رقم الاستبيان + التاريخ + كود المنشأة + الفريق) لتفادي ضياع أي صف.
  */
 function syncTransitionRowsFromLegacy() {
   var ss = getMainSpreadsheet_();
@@ -143,25 +144,41 @@ function syncTransitionRowsFromLegacy() {
   var target = ensurePeriodSheet_(CONFIG.SHEETS.DEFAULT_SURVEY_SHEET);
   if (!legacy) return { success: false, error: 'Surveys_V3 غير موجود' };
 
+  function makeRowKey_(row) {
+    return [
+      String(row[0] || '').trim(),
+      String(row[1] || '').trim(),
+      String(row[6] || '').trim(),
+      String(row[2] || '').trim(),
+      String(row[3] || '').trim()
+    ].join('|');
+  }
+
   var targetVals = target.getDataRange().getValues();
-  var existingIds = {};
+  var existingCounts = {};
   for (var i = 1; i < targetVals.length; i++) {
-    var id = String(targetVals[i][0] || '').trim();
-    if (id) existingIds[id] = true;
+    var k = makeRowKey_(targetVals[i]);
+    if (k !== '||||') existingCounts[k] = (existingCounts[k] || 0) + 1;
   }
 
   var legacyVals = legacy.getDataRange().getValues();
   var toAppend = [];
+  var cutoff = new Date(2026, 11, 15).getTime();
   for (var r = 1; r < legacyVals.length; r++) {
     var row = legacyVals[r];
     var sid = String(row[0] || '').trim();
-    if (!sid || existingIds[sid]) continue;
+    var fac = String(row[7] || '').trim();
+    if (!sid && !fac) continue;
     var dt = parseSurveyDate_(row[1]);
-    if (dt && dt.getTime() >= new Date(2026, 11, 15).getTime()) {
+    if (dt && dt.getTime() >= cutoff) {
+      var rk = makeRowKey_(row);
+      if (existingCounts[rk] && existingCounts[rk] > 0) {
+        existingCounts[rk]--;
+        continue;
+      }
       var padded = row.slice(0, CONFIG.SURVEY_HEADERS.length);
       while (padded.length < CONFIG.SURVEY_HEADERS.length) padded.push('');
       toAppend.push(padded);
-      existingIds[sid] = true;
     }
   }
 

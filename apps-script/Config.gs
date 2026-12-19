@@ -72,8 +72,9 @@ function getMainSpreadsheet_() {
 }
 
 function generateSurveyId_() {
-  var rand = Math.floor(100000 + Math.random() * 900000);
-  return 'SRV-' + rand;
+  var ts = Date.now().toString(36).slice(-4).toUpperCase();
+  var rand = Math.floor(1000 + Math.random() * 9000);
+  return 'SRV-' + ts + rand;
 }
 
 function formatArabicTimestamp_(d) {
