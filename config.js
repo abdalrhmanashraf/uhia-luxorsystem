@@ -16,7 +16,7 @@ var DEFAULT_PERIODS = [
     periodCode: 'الربع_الجديد_2026_2027',
     periodName: 'الربع الجديد 2026/2027 (ديسمبر - مارس)',
     sheetName:  'الربع_الجديد_2026_2027',
-    startDate:  '2026-12-15',
+    startDate:  '2026-12-01',
     endDate:    '2027-03-15',
     status:     'نشطة',
     isClosed:   false,
