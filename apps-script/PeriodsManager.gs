@@ -29,7 +29,7 @@ function getPeriodsList() {
   for (var i = 1; i < values.length; i++) {
     var r = values[i];
     var code = String(r[0] || '').trim();
-    if (!code) continue;
+    if (!code || code === 'الربع_الجديد_2026_2027') continue;
     var status = String(r[5] || 'نشطة').trim();
     var isDefVal = String(r[6] || '').trim();
     list.push({

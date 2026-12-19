@@ -81,6 +81,8 @@ function fetchPeriodsFromServer() {
     .then(function(r) { return r.ok ? r.json() : null; })
     .then(function(res) {
       if (res && res.success && Array.isArray(res.periods) && res.periods.length > 0) {
+        var cleanPeriods = res.periods.filter(function(p) { return p.periodCode !== 'الربع_الجديد_2026_2027'; });
+        if (cleanPeriods.length > 0) res.periods = cleanPeriods;
         APP.periods = res.periods;
         populatePeriodsDropdown(res.periods);
       }

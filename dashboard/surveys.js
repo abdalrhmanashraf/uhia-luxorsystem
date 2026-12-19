@@ -115,6 +115,8 @@ function switchSection(id, el) {
 // ──────────────────────────────────────────────
 function populateDashPeriodDropdowns(periods) {
   if (!Array.isArray(periods) || !periods.length) return;
+  periods = periods.filter(function(p) { return p.periodCode !== 'الربع_الجديد_2026_2027'; });
+  if (!periods.length) return;
   PERIODS_LIST = periods;
 
   var sel = document.getElementById('periodSelectDash');
