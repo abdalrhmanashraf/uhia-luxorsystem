@@ -198,8 +198,6 @@ function populateEmployeeOptions(team) {
     empSelect.innerHTML += '<option value="عبدالرحمن">3 - عبدالرحمن</option>';
     empSelect.innerHTML += '<option value="احمد">4 - احمد</option>';
     empSelect.innerHTML += '<option value="هشام">5 - هشام</option>';
-    empSelect.innerHTML += '<option value="هاني عبد الجواد">6 - هاني عبد الجواد</option>';
-    empSelect.innerHTML += '<option value="هاني">7 - هاني</option>';
   } else {
     empSelect.innerHTML += '<option value="1">موظف رقم 1</option>';
     empSelect.innerHTML += '<option value="2">موظف رقم 2</option>';
