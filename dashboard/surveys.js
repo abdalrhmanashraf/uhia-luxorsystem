@@ -1353,25 +1353,39 @@ function renderFacilityNotesCards() {
       '</div>';
     }).join('');
 
-    return '<div class="facility-card-item" id="' + encodedId + '">' +
+    return '<div class="facility-card-item calm-note-card" id="' + encodedId + '">' +
       '<div class="facility-card-top">' +
         '<div class="fac-title-group">' +
           '<div class="fac-avatar">' + facIcon + '</div>' +
           '<div>' +
             '<h2 class="fac-name">' + fac.name + '</h2>' +
-            '<div class="fac-meta"><span>' + (fac.type || '') + '</span><span>•</span><span>القطاع ' + (fac.sector || '') + '</span><span>•</span><span>' + (fac.surveys || 0) + ' استبيان</span></div>' +
+            '<div class="fac-meta"><span>' + (fac.type || '') + '</span><span>•</span><span>القطاع ' + (fac.sector || '') + '</span><span>•</span><span>' + (fac.surveys || 0).toLocaleString('en-US') + ' استبيان</span>' +
+              (fac.satisfaction ? '<span>•</span><span style="color:#93c5fd;">رضا ' + fac.satisfaction + '%</span>' : '') +
+            '</div>' +
           '</div>' +
         '</div>' +
-        '<div class="fac-badge-group">' + badgesHtml + '<span class="badge-notes-count">📝 ' + (fac.total_notes || 0) + ' ملاحظة</span></div>' +
+        '<div class="fac-badge-group">' +
+          '<span class="calm-notes-count">📝 ' + (fac.total_notes || 0).toLocaleString('en-US') + ' ملاحظة</span>' +
+        '</div>' +
       '</div>' +
-      '<div class="highlights-grid">' + highlightsHtml + '</div>' +
-      '<div style="margin-top:16px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">' +
-        '<button class="raw-toggle-btn" id="' + btnId + '" onclick="toggleRawNotes(\'' + btnId + '\', \'' + drawerId + '\')">' +
-          '<span>👁️ عرض الملاحظات الأصلية للمنتفعين (' + (fac.raw_notes || []).length + ')</span><span style="font-size:0.75rem;">▼</span>' +
+      '<div class="calm-highlights-list">' +
+        (fac.highlights || []).map(function(h) {
+          var tone = h.severity === 'high' ? 'tone-high' : (h.severity === 'positive' ? 'tone-pos' : 'tone-med');
+          return '<div class="calm-highlight-row ' + tone + '">' +
+            '<div class="calm-hl-head">' +
+              '<span class="calm-hl-title">' + (h.icon || '📌') + ' ' + h.title + '</span>' +
+            '</div>' +
+            '<p class="calm-hl-quote">« ' + h.text + ' »</p>' +
+          '</div>';
+        }).join('') +
+      '</div>' +
+      '<div class="calm-card-footer">' +
+        '<button class="raw-toggle-btn calm-toggle-btn" id="' + btnId + '" onclick="toggleRawNotes(\'' + btnId + '\', \'' + drawerId + '\')">' +
+          '<span>👁️ استعراض أحدث الملاحظات (' + (fac.raw_notes || []).length + ')</span><span style="font-size:0.72rem;">▼</span>' +
         '</button>' +
       '</div>' +
       '<div class="raw-notes-drawer" id="' + drawerId + '">' +
-        '<div style="margin-bottom:12px;font-size:0.85rem;color:#93c5fd;font-weight:700;">أحدث نصوص الشكاوى والملاحظات كما وردت من المنتفعين في الفترة:</div>' +
+        '<div class="calm-drawer-title">أحدث الملاحظات المسجلة من المنتفعين في الفترة:</div>' +
         '<div class="raw-notes-grid">' + rawBubbles + '</div>' +
       '</div>' +
     '</div>';

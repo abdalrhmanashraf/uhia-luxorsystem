@@ -1426,3 +1426,159 @@ body, button, input, select {
     padding: 12px;
   }
 }
+
+
+/* ═══════════════════════════════════════════════════
+   Calm & Clean Notes & Suggestions Styling (v6.2)
+   ═══════════════════════════════════════════════════ */
+#notes .notes-kpi-grid {
+  gap: 14px;
+  margin-bottom: 18px;
+}
+
+#notes .notes-kpi-item {
+  background: rgba(15, 23, 42, 0.65);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+}
+
+#notes .notes-toolbar {
+  background: rgba(15, 23, 42, 0.58);
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  padding: 14px 16px;
+  gap: 12px;
+}
+
+#facilityNotesCardsContainer {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+  gap: 18px;
+}
+
+.calm-note-card {
+  background: rgba(15, 23, 42, 0.72) !important;
+  border: 1px solid rgba(148, 163, 184, 0.14) !important;
+  border-radius: 18px !important;
+  padding: 20px 22px !important;
+  margin-bottom: 0 !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.22) !important;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+
+.calm-note-card:hover {
+  border-color: rgba(96, 165, 250, 0.3) !important;
+  transform: translateY(-2px);
+}
+
+.calm-note-card .fac-avatar {
+  background: rgba(59, 130, 246, 0.1) !important;
+  border: 1px solid rgba(59, 130, 246, 0.2) !important;
+  width: 44px;
+  height: 44px;
+  font-size: 1.3rem;
+}
+
+.calm-note-card .fac-name {
+  font-size: 1.08rem;
+  color: #f1f5f9;
+}
+
+.calm-notes-count {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #cbd5e1;
+  background: rgba(148, 163, 184, 0.12);
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  padding: 5px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.calm-highlights-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.calm-highlight-row {
+  padding: 11px 14px;
+  border-radius: 12px;
+  background: rgba(2, 6, 23, 0.42);
+  border: 1px solid rgba(148, 163, 184, 0.1);
+  border-inline-start-width: 3px;
+}
+
+.calm-highlight-row.tone-high {
+  border-inline-start-color: rgba(248, 113, 113, 0.65);
+}
+
+.calm-highlight-row.tone-med {
+  border-inline-start-color: rgba(251, 191, 36, 0.6);
+}
+
+.calm-highlight-row.tone-pos {
+  border-inline-start-color: rgba(52, 211, 153, 0.65);
+}
+
+.calm-hl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 4px;
+}
+
+.calm-hl-title {
+  font-size: 0.86rem;
+  font-weight: 700;
+  color: #e2e8f0;
+}
+
+.calm-hl-quote {
+  margin: 0;
+  font-size: 0.82rem;
+  color: #94a3b8;
+  line-height: 1.65;
+}
+
+.calm-card-footer {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(148, 163, 184, 0.1);
+}
+
+.calm-toggle-btn {
+  background: rgba(30, 41, 59, 0.65) !important;
+  border: 1px solid rgba(148, 163, 184, 0.2) !important;
+  color: #cbd5e1 !important;
+  font-size: 0.8rem !important;
+  padding: 7px 14px !important;
+  border-radius: 10px !important;
+}
+
+.calm-toggle-btn:hover {
+  background: rgba(51, 65, 85, 0.7) !important;
+  color: #f8fafc !important;
+}
+
+.calm-drawer-title {
+  margin-bottom: 10px;
+  font-size: 0.82rem;
+  color: #94a3b8;
+  font-weight: 700;
+}
+
+.calm-note-card .raw-note-bubble {
+  background: rgba(2, 6, 23, 0.48) !important;
+  border: 1px solid rgba(148, 163, 184, 0.12) !important;
+  line-height: 1.65;
+  font-size: 0.84rem;
+}
+
+@media (max-width: 640px) {
+  #facilityNotesCardsContainer {
+    grid-template-columns: 1fr;
+  }
+}
