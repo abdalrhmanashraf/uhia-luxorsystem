@@ -16,7 +16,7 @@ var FAC_RANK_FILTER = 'all';
 var HEATMAP_FILTER = 'all';
 var TARGETS_FILTER = 'all';
 var SURVEY_CACHE_PREFIX = 'uhia_survey_v6_cache_';
-var SURVEY_CACHE_TTL_MS = 10 * 60 * 1000;
+var SURVEY_CACHE_TTL_MS = 2 * 60 * 1000;
 
 var COLORS = ['#3b82f6','#10b981','#f59e0b','#ef4444','#8b5cf6','#ec4899','#06b6d4','#14b8a6','#f43f5e','#84cc16','#f97316','#a855f7'];
 var RADAR_AXES = ['سهولة الحجز','جودة الاستقبال','احترام وخصوصية','الكفاءة الطبية','الصيدلية والفحوصات','التوصية بالخدمة'];
@@ -463,7 +463,7 @@ function loadData(forceRefresh) {
   if (cmpCode) qs += '&compareWith=' + encodeURIComponent(cmpCode);
   if (forceRefresh) qs += '&refresh=1';
 
-  fetchWithTimeout(API_URL + qs, 18000)
+  fetchWithTimeout(API_URL + qs, 55000)
     .then(function(res) {
       if (res && res.success && res.survey && res.survey.period) {
         if (Array.isArray(res.periods) && res.periods.length) {
