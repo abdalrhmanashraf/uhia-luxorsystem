@@ -1321,75 +1321,159 @@ function renderFacilityNotesCards() {
     return;
   }
 
-  container.innerHTML = filtered.map(function(fac, idx) {
+  var renderCardHtml = function(fac, idx) {
     var isHosp = fac.name.indexOf('مستشفى') !== -1;
-    var facIcon = isHosp ? '🏥' : (fac.name.indexOf('مركز') !== -1 ? '🏢' : '🩺');
+    var facIcon = isHosp ? '🏥' : (fac.isRegionGroup ? '📍' : (fac.name.indexOf('مركز') !== -1 ? '🏢' : '🩺'));
     var encodedId = 'fac-card-' + encodeURIComponent(fac.name);
     var drawerId = 'raw-drawer-' + idx;
     var btnId = 'raw-btn-' + idx;
 
-    var badgesHtml = (fac.badges || []).map(function(b) {
-      return '<span class="badge" style="background:rgba(59,130,246,0.15);color:#93c5fd;border:1px solid rgba(59,130,246,0.3);font-size:0.75rem;">' + b + '</span>';
-    }).join(' ');
-
-    var highlightsHtml = (fac.highlights || []).map(function(h) {
-      var sevClass = h.severity === 'high' ? 'sev-high' : (h.severity === 'positive' ? 'sev-positive' : 'sev-medium');
-      var sevBadge = h.severity === 'high'
-        ? '<span style="color:#fca5a5;font-size:0.72rem;font-weight:800;background:rgba(239,68,68,0.2);padding:2px 8px;border-radius:10px;">🚨 أولوية عالية</span>'
-        : (h.severity === 'positive'
-          ? '<span style="color:#6ee7b7;font-size:0.72rem;font-weight:800;background:rgba(16,185,129,0.2);padding:2px 8px;border-radius:10px;">⭐ إيجابي</span>'
-          : '<span style="color:#fde68a;font-size:0.72rem;font-weight:800;background:rgba(245,158,11,0.2);padding:2px 8px;border-radius:10px;">⚠️ متوسط</span>');
-      return '<div class="highlight-card ' + sevClass + '">' +
-        '<div class="highlight-head"><div class="highlight-cat"><span>' + (h.icon || '📌') + '</span><span>' + h.category + '</span></div>' + sevBadge + '</div>' +
-        '<div class="highlight-title">' + h.title + '</div>' +
-        '<p class="highlight-text">' + h.text + '</p>' +
-      '</div>';
-    }).join('');
-
     var rawBubbles = (fac.raw_notes || []).map(function(r) {
       return '<div class="raw-note-bubble">' +
-        '<div class="raw-cat-tag"><span>' + (r.icon || '📝') + '</span> ' + r.category + (r.date ? ' • ' + r.date : '') + '</div>' +
+        '<div class="raw-cat-tag"><span>' + (r.icon || '📝') + '</span> ' + r.category +
+          (r.unitName ? ' • <strong style="color:#93c5fd;">' + r.unitName + '</strong>' : '') +
+          (r.date ? ' • ' + r.date : '') +
+        '</div>' +
         '<div style="color:#f1f5f9;font-weight:500;">« ' + r.text + ' »</div>' +
       '</div>';
     }).join('');
 
+    var metaHtml = fac.isRegionGroup
+      ? '<span>عدد الوحدات: <strong>' + fac.unitsCount + '</strong></span><span>•</span><span>' + (fac.surveys || 0).toLocaleString('en-US') + ' استبيان</span>' +
+        (fac.satisfaction ? '<span>•</span><span style="color:#93c5fd;">رضا ' + fac.satisfaction + '%</span>' : '')
+      : '<span>' + (fac.type || '') + '</span><span>•</span><span>القطاع ' + (fac.sector || '') + '</span><span>•</span><span>' + (fac.surveys || 0).toLocaleString('en-US') + ' استبيان</span>' +
+        (fac.satisfaction ? '<span>•</span><span style="color:#93c5fd;">رضا ' + fac.satisfaction + '%</span>' : '');
+
+    var unitsChipsHtml = (fac.isRegionGroup && fac.unitNames && fac.unitNames.length)
+      ? '<div class="region-units-chips">' + fac.unitNames.map(function(u) {
+          return '<span class="region-unit-chip">' + u.name + ' <small>(' + u.notes + ')</small></span>';
+        }).join('') + '</div>'
+      : '';
+
     return '<div class="facility-card-item calm-note-card" id="' + encodedId + '">' +
-      '<div class="facility-card-top">' +
-        '<div class="fac-title-group">' +
-          '<div class="fac-avatar">' + facIcon + '</div>' +
-          '<div>' +
-            '<h2 class="fac-name">' + fac.name + '</h2>' +
-            '<div class="fac-meta"><span>' + (fac.type || '') + '</span><span>•</span><span>القطاع ' + (fac.sector || '') + '</span><span>•</span><span>' + (fac.surveys || 0).toLocaleString('en-US') + ' استبيان</span>' +
-              (fac.satisfaction ? '<span>•</span><span style="color:#93c5fd;">رضا ' + fac.satisfaction + '%</span>' : '') +
+      '<div>' +
+        '<div class="facility-card-top">' +
+          '<div class="fac-title-group">' +
+            '<div class="fac-avatar">' + facIcon + '</div>' +
+            '<div>' +
+              '<h2 class="fac-name">' + fac.name + '</h2>' +
+              '<div class="fac-meta">' + metaHtml + '</div>' +
             '</div>' +
           '</div>' +
+          '<div class="fac-badge-group">' +
+            '<span class="calm-notes-count">📝 ' + (fac.total_notes || 0).toLocaleString('en-US') + ' ملاحظة</span>' +
+          '</div>' +
         '</div>' +
-        '<div class="fac-badge-group">' +
-          '<span class="calm-notes-count">📝 ' + (fac.total_notes || 0).toLocaleString('en-US') + ' ملاحظة</span>' +
+        unitsChipsHtml +
+        '<div class="calm-highlights-list">' +
+          (fac.highlights || []).map(function(h) {
+            var tone = h.severity === 'high' ? 'tone-high' : (h.severity === 'positive' ? 'tone-pos' : 'tone-med');
+            return '<div class="calm-highlight-row ' + tone + '">' +
+              '<div class="calm-hl-head"><span class="calm-hl-title">' + (h.icon || '📌') + ' ' + h.title + '</span></div>' +
+              '<p class="calm-hl-quote">« ' + h.text + ' »</p>' +
+            '</div>';
+          }).join('') +
         '</div>' +
       '</div>' +
-      '<div class="calm-highlights-list">' +
-        (fac.highlights || []).map(function(h) {
-          var tone = h.severity === 'high' ? 'tone-high' : (h.severity === 'positive' ? 'tone-pos' : 'tone-med');
-          return '<div class="calm-highlight-row ' + tone + '">' +
-            '<div class="calm-hl-head">' +
-              '<span class="calm-hl-title">' + (h.icon || '📌') + ' ' + h.title + '</span>' +
-            '</div>' +
-            '<p class="calm-hl-quote">« ' + h.text + ' »</p>' +
-          '</div>';
-        }).join('') +
-      '</div>' +
-      '<div class="calm-card-footer">' +
-        '<button class="raw-toggle-btn calm-toggle-btn" id="' + btnId + '" onclick="toggleRawNotes(\'' + btnId + '\', \'' + drawerId + '\')">' +
-          '<span>👁️ استعراض أحدث الملاحظات (' + (fac.raw_notes || []).length + ')</span><span style="font-size:0.72rem;">▼</span>' +
-        '</button>' +
-      '</div>' +
-      '<div class="raw-notes-drawer" id="' + drawerId + '">' +
-        '<div class="calm-drawer-title">أحدث الملاحظات المسجلة من المنتفعين في الفترة:</div>' +
-        '<div class="raw-notes-grid">' + rawBubbles + '</div>' +
+      '<div>' +
+        '<div class="calm-card-footer">' +
+          '<button class="raw-toggle-btn calm-toggle-btn" id="' + btnId + '" onclick="toggleRawNotes(\'' + btnId + '\', \'' + drawerId + '\')">' +
+            '<span>👁️ استعراض أحدث الملاحظات (' + (fac.raw_notes || []).length + ')</span><span style="font-size:0.72rem;">▼</span>' +
+          '</button>' +
+        '</div>' +
+        '<div class="raw-notes-drawer" id="' + drawerId + '">' +
+          '<div class="calm-drawer-title">أحدث الملاحظات المسجلة من المنتفعين في الفترة:</div>' +
+          '<div class="raw-notes-grid">' + rawBubbles + '</div>' +
+        '</div>' +
       '</div>' +
     '</div>';
-  }).join('');
+  };
+
+  var hospitalsList = filtered.filter(function(f) { return f.name.indexOf('مستشفى') !== -1; });
+  var unitsList = filtered.filter(function(f) { return f.name.indexOf('مستشفى') === -1; });
+
+  // تجميع الوحدات حسب المنطقة إذا لم يبحث المستخدم عن وحدة بعينها
+  var regionCards = [];
+  if (unitsList.length > 0 && selectedFacName === 'all') {
+    var regMap = {};
+    unitsList.forEach(function(u) {
+      var reg = (u.location && u.location !== 'غير محدد') ? u.location : 'مناطق أخرى';
+      if (!regMap[reg]) {
+        regMap[reg] = {
+          isRegionGroup: true,
+          name: 'منطقة ' + reg,
+          location: reg,
+          unitsCount: 0,
+          unitNames: [],
+          surveys: 0,
+          satW: 0,
+          total_notes: 0,
+          catBuckets: {},
+          raw_notes: []
+        };
+      }
+      var rg = regMap[reg];
+      rg.unitsCount++;
+      rg.unitNames.push({ name: u.name, notes: u.total_notes || 0 });
+      rg.surveys += (u.surveys || 0);
+      rg.satW += (u.satisfaction || 0) * (u.surveys || 0);
+      rg.total_notes += (u.total_notes || 0);
+
+      (u.highlights || []).forEach(function(h) {
+        var cntMatch = String(h.title || '').match(/\((\d+)/);
+        var cnt = cntMatch ? parseInt(cntMatch[1], 10) : 1;
+        var key = h.category || 'عام';
+        if (!rg.catBuckets[key]) {
+          rg.catBuckets[key] = { category: key, icon: h.icon || '📌', severity: h.severity || 'medium', count: 0, sample: h.text || '' };
+        }
+        rg.catBuckets[key].count += cnt;
+      });
+
+      (u.raw_notes || []).forEach(function(rn) {
+        if (rg.raw_notes.length < 18) {
+          rg.raw_notes.push({ category: rn.category, icon: rn.icon, text: rn.text, date: rn.date, unitName: u.name });
+        }
+      });
+    });
+
+    regionCards = Object.keys(regMap).map(function(k) {
+      var rg = regMap[k];
+      var bks = Object.keys(rg.catBuckets).map(function(bk) { return rg.catBuckets[bk]; }).sort(function(a, b) { return b.count - a.count; });
+      return {
+        isRegionGroup: true,
+        name: rg.name,
+        unitsCount: rg.unitsCount,
+        unitNames: rg.unitNames.sort(function(a, b) { return b.notes - a.notes; }),
+        surveys: rg.surveys,
+        satisfaction: rg.surveys ? Math.round(rg.satW / rg.surveys) : 0,
+        total_notes: rg.total_notes,
+        highlights: bks.slice(0, 4).map(function(b) {
+          return { category: b.category, icon: b.icon, severity: b.severity, title: b.category + ' (' + b.count + ' ملاحظة)', text: b.sample };
+        }),
+        raw_notes: rg.raw_notes
+      };
+    }).sort(function(a, b) { return b.total_notes - a.total_notes; });
+  } else {
+    regionCards = unitsList;
+  }
+
+  var outHtml = '';
+  var idxCounter = 0;
+
+  if (hospitalsList.length > 0) {
+    outHtml += '<div class="notes-group-heading"><span>🏥 المستشفيات (كل مستشفى على حدة — ' + hospitalsList.length + ')</span></div>';
+    outHtml += '<div class="notes-cards-grid">' + hospitalsList.map(function(f) { return renderCardHtml(f, idxCounter++); }).join('') + '</div>';
+  }
+
+  if (regionCards.length > 0) {
+    var unitsTitle = selectedFacName === 'all'
+      ? '🩺 وحدات ومراكز الرعاية الأولية حسب المنطقة (' + regionCards.length + ' مناطق • ' + unitsList.length + ' وحدة)'
+      : '🩺 الوحدة / المركز المختار';
+    outHtml += '<div class="notes-group-heading" style="margin-top:26px;"><span>' + unitsTitle + '</span></div>';
+    outHtml += '<div class="notes-cards-grid">' + regionCards.map(function(f) { return renderCardHtml(f, idxCounter++); }).join('') + '</div>';
+  }
+
+  container.innerHTML = outHtml;
 }
 
 function toggleRawNotes(btnId, drawerId) {
